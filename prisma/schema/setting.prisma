@@ -1,0 +1,25 @@
+enum SettingType {
+  STRING
+  NUMBER
+  BOOLEAN
+  JSON
+}
+
+model Setting {
+  id          Int         @id @default(autoincrement())
+  key         String      @unique // e.g. "security.password_min_length"
+  value       String?     @db.Text
+  type        SettingType @default(STRING)
+  group       String      @default("general") @db.VarChar(100)
+  label       String?
+  description String?     @db.VarChar(500)
+  isPublic    Boolean     @default(false) @map("is_public") // readable without login (e.g. company name on login page)
+  updatedBy   Int?        @map("updated_by")
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  updater User? @relation("SettingUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull)
+
+  @@index([group])
+  @@map("settings")
+}

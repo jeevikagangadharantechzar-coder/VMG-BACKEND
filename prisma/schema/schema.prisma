@@ -1,0 +1,10 @@
+// Base schema: generator + datasource.
+// Every model lives in its own file inside this folder (prisma/schema/*.prisma).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}

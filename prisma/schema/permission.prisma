@@ -1,0 +1,14 @@
+model Permission {
+  id          Int      @id @default(autoincrement())
+  key         String   @unique // e.g. "users.create" = <module>.<action>
+  module      String   @db.VarChar(100)
+  action      String   @db.VarChar(100)
+  description String?  @db.VarChar(500)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  roles RolePermission[]
+
+  @@unique([module, action])
+  @@map("permissions")
+}

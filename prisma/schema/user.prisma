@@ -1,0 +1,30 @@
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  BLOCKED
+}
+
+model User {
+  id                Int          @id @default(autoincrement())
+  name              String
+  email             String       @unique
+  phone             String?      @db.VarChar(20)
+  password          String
+  avatar            String?
+  status            UserStatus   @default(ACTIVE)
+  roleId            Int          @map("role_id")
+  lastLoginAt       DateTime?    @map("last_login_at")
+  passwordChangedAt DateTime?    @map("password_changed_at")
+  createdBy         Int?         @map("created_by")
+  createdAt         DateTime     @default(now()) @map("created_at")
+  updatedAt         DateTime     @updatedAt @map("updated_at")
+  deletedAt         DateTime?    @map("deleted_at")
+
+  role           Role            @relation(fields: [roleId], references: [id])
+  passwordResets PasswordReset[]
+  settingUpdates Setting[]       @relation("SettingUpdatedBy")
+
+  @@index([roleId])
+  @@index([status])
+  @@map("users")
+}
