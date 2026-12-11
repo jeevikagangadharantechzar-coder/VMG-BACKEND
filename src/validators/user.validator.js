@@ -1,4 +1,4 @@
-const { z, idParam, listQuery, email, password, phone } = require("./common.validator");
+import { z, idParam, listQuery, email, password, phone } from "./common.validator.js";
 
 const status = z.enum(["ACTIVE", "INACTIVE", "BLOCKED"]);
 
@@ -41,4 +41,5 @@ const resetPassword = {
     .refine((d) => d.newPassword === d.confirmPassword, { message: "Passwords do not match", path: ["confirmPassword"] }),
 };
 
-module.exports = { list, getById, create, update, updateStatus, resetPassword, remove: getById };
+const remove = getById;
+export { list, getById, create, update, updateStatus, resetPassword, remove };

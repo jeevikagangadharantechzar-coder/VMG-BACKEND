@@ -1,5 +1,5 @@
-const { userService } = require("../services/index.service");
-const { success, created } = require("../utils");
+import { userService } from "../services/index.service.js";
+import { success, created } from "../utils/index.js";
 
 const list = async (req, res) => {
   const { items, meta } = await userService.list(req.validatedQuery);
@@ -25,4 +25,4 @@ const remove = async (req, res) => {
   success(res, null, "User deleted");
 };
 
-module.exports = { list, getById, create, update, updateStatus, resetPassword, remove };
+export { list, getById, create, update, updateStatus, resetPassword, remove };

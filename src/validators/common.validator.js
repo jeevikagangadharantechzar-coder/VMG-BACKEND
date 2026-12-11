@@ -1,4 +1,4 @@
-const { z } = require("zod");
+import { z } from "zod";
 
 const idParam = z.object({ id: z.coerce.number().int().positive() });
 
@@ -14,4 +14,4 @@ const password = z.string().min(1, "Password is required").max(128);
 const email = z.email("Invalid email").trim().toLowerCase();
 const phone = z.string().trim().regex(/^[+0-9\s-]{6,20}$/, "Invalid phone number");
 
-module.exports = { z, idParam, listQuery, password, email, phone };
+export { z, idParam, listQuery, password, email, phone };

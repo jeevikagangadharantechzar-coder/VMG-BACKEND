@@ -1,6 +1,11 @@
 // Single entry point for all routes, mounted at /api in app.js.
-const { Router } = require("express");
-const prisma = require("../config/db");
+import { Router } from "express";
+import prisma from "../config/db.js";
+import authRoutes from "./auth.routes.js";
+import userRoutes from "./user.routes.js";
+import roleRoutes from "./role.routes.js";
+import permissionRoutes from "./permission.routes.js";
+import settingRoutes from "./setting.routes.js";
 
 const router = Router();
 
@@ -14,10 +19,10 @@ router.get("/health", async (req, res) => {
   }
 });
 
-router.use("/auth", require("./auth.routes"));
-router.use("/users", require("./user.routes"));
-router.use("/roles", require("./role.routes"));
-router.use("/permissions", require("./permission.routes"));
-router.use("/settings", require("./setting.routes"));
+router.use("/auth", authRoutes);
+router.use("/users", userRoutes);
+router.use("/roles", roleRoutes);
+router.use("/permissions", permissionRoutes);
+router.use("/settings", settingRoutes);
 
-module.exports = router;
+export default router;

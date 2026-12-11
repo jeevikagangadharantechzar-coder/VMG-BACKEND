@@ -4,10 +4,10 @@
  * - Default role permissions are applied only when a role is first created.
  * - Creates the first Super Admin from SEED_ADMIN_* env vars if none exists.
  */
-require("dotenv/config");
-const prisma = require("../src/config/db");
-const { hashPassword } = require("../src/utils/password");
-const { DEFAULT_PERMISSIONS, DEFAULT_ROLES, DEFAULT_ROLE_PERMISSIONS, DEFAULT_SETTINGS, ROLE_SLUGS } = require("../src/constants");
+import "dotenv/config";
+import prisma from "../src/config/db.js";
+import { hashPassword } from "../src/utils/password.js";
+import { DEFAULT_PERMISSIONS, DEFAULT_ROLES, DEFAULT_ROLE_PERMISSIONS, DEFAULT_SETTINGS, ROLE_SLUGS } from "../src/constants/index.js";
 
 async function seedPermissions() {
   const existing = new Set((await prisma.permission.findMany({ select: { key: true } })).map((p) => p.key));

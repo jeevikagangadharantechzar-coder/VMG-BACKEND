@@ -1,7 +1,5 @@
-module.exports = {
-  authService: require("./auth.service"),
-  userService: require("./user.service"),
-  roleService: require("./role.service"),
-  permissionService: require("./permission.service"),
-  settingService: require("./setting.service"),
-};
+export * as authService from "./auth.service.js";
+export * as userService from "./user.service.js";
+export * as roleService from "./role.service.js";
+export * as permissionService from "./permission.service.js";
+export * as settingService from "./setting.service.js";

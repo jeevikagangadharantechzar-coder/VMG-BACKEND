@@ -1,7 +1,7 @@
-const { prisma, User, Role } = require("../models/index.model");
-const { ApiError, hashPassword, getPagination, buildMeta, getSort } = require("../utils");
-const { ROLE_SLUGS } = require("../constants");
-const settingService = require("./setting.service");
+import { prisma, User, Role } from "../models/index.model.js";
+import { ApiError, hashPassword, getPagination, buildMeta, getSort } from "../utils/index.js";
+import { ROLE_SLUGS } from "../constants/index.js";
+import * as settingService from "./setting.service.js";
 
 // Never return the password hash.
 const userSelect = {
@@ -125,4 +125,4 @@ const remove = async (id, actor) => {
   });
 };
 
-module.exports = { userSelect, list, getById, create, update, updateStatus, resetPassword, remove };
+export { userSelect, list, getById, create, update, updateStatus, resetPassword, remove };

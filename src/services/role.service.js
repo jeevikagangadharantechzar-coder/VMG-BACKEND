@@ -1,6 +1,6 @@
-const { prisma, Role, Permission, User } = require("../models/index.model");
-const { ApiError, getPagination, buildMeta, getSort } = require("../utils");
-const { ROLE_SLUGS } = require("../constants");
+import { prisma, Role, Permission, User } from "../models/index.model.js";
+import { ApiError, getPagination, buildMeta, getSort } from "../utils/index.js";
+import { ROLE_SLUGS } from "../constants/index.js";
 
 const toSlug = (s) => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
 
@@ -108,4 +108,4 @@ const remove = async (id) => {
   await Role.delete({ where: { id } });
 };
 
-module.exports = { list, getById, create, update, setPermissions, remove };
+export { list, getById, create, update, setPermissions, remove };

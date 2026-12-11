@@ -1,5 +1,5 @@
-const { Setting } = require("../models/index.model");
-const { ApiError } = require("../utils");
+import { prisma, Setting } from "../models/index.model.js";
+import { ApiError } from "../utils/index.js";
 
 // Small in-memory cache so services can read settings (e.g. password policy) cheaply.
 // Invalidated on every write through this service.
@@ -138,7 +138,6 @@ const bulkUpdate = async (settings, userId) => {
   const ops = keys.map((k) =>
     Setting.update({ where: { key: k }, data: { value: serializeValue(settings[k], byKey.get(k).type), updatedBy: userId } })
   );
-  const { prisma } = require("../models/index.model");
   const rows = await prisma.$transaction(ops);
   clearCache();
   return rows.map(format);
@@ -170,7 +169,7 @@ const assertPasswordPolicy = async (password) => {
   }
 };
 
-module.exports = {
+export {
   get, list, listGrouped, listPublic, getByKey, create, update, bulkUpdate, remove,
   getPasswordPolicy, assertPasswordPolicy, clearCache,
 };

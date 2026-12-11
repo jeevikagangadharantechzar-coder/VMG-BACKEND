@@ -1,9 +1,7 @@
 // Single entry point for all controllers.
-// Usage: const { userController } = require("../controllers/index.controller");
-module.exports = {
-  authController: require("./auth.controller"),
-  userController: require("./user.controller"),
-  roleController: require("./role.controller"),
-  permissionController: require("./permission.controller"),
-  settingController: require("./setting.controller"),
-};
+// Usage: import { userController } from "../controllers/index.controller.js";
+export * as authController from "./auth.controller.js";
+export * as userController from "./user.controller.js";
+export * as roleController from "./role.controller.js";
+export * as permissionController from "./permission.controller.js";
+export * as settingController from "./setting.controller.js";

@@ -19,4 +19,4 @@ const DEFAULT_ROLES = [
   { slug: ROLE_SLUGS.MANAGEMENT, name: "Management", description: "Salary review and reports", isSystem: true },
 ];
 
-module.exports = { ROLE_SLUGS, DEFAULT_ROLES };
+export { ROLE_SLUGS, DEFAULT_ROLES };

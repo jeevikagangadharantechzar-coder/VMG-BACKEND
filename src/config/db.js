@@ -1,6 +1,6 @@
-const { PrismaClient } = require("@prisma/client");
-const { PrismaMariaDb } = require("@prisma/adapter-mariadb");
-const { db } = require("./env");
+import { PrismaClient } from "@prisma/client";
+import { PrismaMariaDb } from "@prisma/adapter-mariadb";
+import { db } from "./env.js";
 
 const adapter = new PrismaMariaDb({
   host: db.host,
@@ -17,4 +17,4 @@ const adapter = new PrismaMariaDb({
 
 const prisma = new PrismaClient({ adapter });
 
-module.exports = prisma;
+export default prisma;

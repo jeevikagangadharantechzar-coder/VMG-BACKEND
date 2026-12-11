@@ -1,4 +1,4 @@
-require("dotenv/config");
+import "dotenv/config";
 
 const isProd = process.env.NODE_ENV === "production";
 
@@ -67,4 +67,6 @@ if (errors.length) {
   throw new Error(`Invalid environment configuration:\n  - ${errors.join("\n  - ")}\nSee .env.example`);
 }
 
-module.exports = config;
+export const { nodeEnv, port, corsOrigin, frontendUrl, jwt, bcryptRounds, mail } = config;
+export { isProd, db };
+export default config;

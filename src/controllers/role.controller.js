@@ -1,5 +1,5 @@
-const { roleService } = require("../services/index.service");
-const { success, created } = require("../utils");
+import { roleService } from "../services/index.service.js";
+import { success, created } from "../utils/index.js";
 
 const list = async (req, res) => {
   const { items, meta } = await roleService.list(req.validatedQuery);
@@ -20,4 +20,4 @@ const remove = async (req, res) => {
   success(res, null, "Role deleted");
 };
 
-module.exports = { list, getById, create, update, setPermissions, remove };
+export { list, getById, create, update, setPermissions, remove };

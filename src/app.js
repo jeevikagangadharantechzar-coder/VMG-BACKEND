@@ -1,10 +1,10 @@
-const express = require("express");
-const cors = require("cors");
-const helmet = require("helmet");
-const morgan = require("morgan");
-const { corsOrigin, isProd } = require("./config/env");
-const routes = require("./routes/index.routes");
-const { notFound, errorHandler } = require("./middlewares/index.middleware");
+import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+import morgan from "morgan";
+import { corsOrigin, isProd } from "./config/env.js";
+import routes from "./routes/index.routes.js";
+import { notFound, errorHandler } from "./middlewares/index.middleware.js";
 
 const app = express();
 
@@ -27,4 +27,4 @@ app.use("/api", routes);
 app.use(notFound);
 app.use(errorHandler);
 
-module.exports = app;
+export default app;

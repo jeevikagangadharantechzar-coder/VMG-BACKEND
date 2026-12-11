@@ -1,5 +1,5 @@
-const { permissionService } = require("../services/index.service");
-const { success, created } = require("../utils");
+import { permissionService } from "../services/index.service.js";
+import { success, created } from "../utils/index.js";
 
 const list = async (req, res) => success(res, await permissionService.list(req.validatedQuery));
 
@@ -14,4 +14,4 @@ const remove = async (req, res) => {
   success(res, null, "Permission deleted");
 };
 
-module.exports = { list, getById, create, update, remove };
+export { list, getById, create, update, remove };

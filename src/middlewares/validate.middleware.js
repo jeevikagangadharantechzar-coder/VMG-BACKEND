@@ -1,4 +1,4 @@
-const { ApiError } = require("../utils");
+import { ApiError } from "../utils/index.js";
 
 /**
  * Validates req.body / req.params / req.query against zod schemas.
@@ -25,4 +25,4 @@ const validate = (schemas) => (req, res, next) => {
   next();
 };
 
-module.exports = validate;
+export default validate;

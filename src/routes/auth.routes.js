@@ -1,7 +1,7 @@
-const { Router } = require("express");
-const { authController: c } = require("../controllers/index.controller");
-const { authValidator: v } = require("../validators/index.validator");
-const { authenticate, validate, authLimiter } = require("../middlewares/index.middleware");
+import { Router } from "express";
+import { authController as c } from "../controllers/index.controller.js";
+import { authValidator as v } from "../validators/index.validator.js";
+import { authenticate, validate, authLimiter } from "../middlewares/index.middleware.js";
 
 const router = Router();
 
@@ -17,4 +17,4 @@ router.get("/me", c.me);
 router.put("/me", validate(v.updateProfile), c.updateProfile);
 router.put("/change-password", validate(v.changePassword), c.changePassword);
 
-module.exports = router;
+export default router;

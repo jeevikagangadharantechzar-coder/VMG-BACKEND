@@ -1,4 +1,4 @@
-// PM2 process config: `pm2 start ecosystem.config.js --env production`
+// PM2 process config: `pm2 start ecosystem.config.cjs --env production`
 module.exports = {
   apps: [
     {

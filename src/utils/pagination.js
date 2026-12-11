@@ -12,4 +12,4 @@ const getSort = (query = {}, allowed = [], fallback = { createdAt: "desc" }) => 
   return { [query.sortBy]: query.sortOrder === "asc" ? "asc" : "desc" };
 };
 
-module.exports = { getPagination, buildMeta, getSort };
+export { getPagination, buildMeta, getSort };

@@ -1,7 +1,5 @@
-module.exports = {
-  authValidator: require("./auth.validator"),
-  userValidator: require("./user.validator"),
-  roleValidator: require("./role.validator"),
-  permissionValidator: require("./permission.validator"),
-  settingValidator: require("./setting.validator"),
-};
+export * as authValidator from "./auth.validator.js";
+export * as userValidator from "./user.validator.js";
+export * as roleValidator from "./role.validator.js";
+export * as permissionValidator from "./permission.validator.js";
+export * as settingValidator from "./setting.validator.js";

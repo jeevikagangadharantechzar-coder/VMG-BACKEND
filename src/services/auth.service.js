@@ -1,11 +1,11 @@
-const crypto = require("crypto");
-const { prisma, User, PasswordReset } = require("../models/index.model");
-const { ApiError, hashPassword, comparePassword, signToken } = require("../utils");
-const { isProd, frontendUrl, jwt: jwtConfig } = require("../config/env");
-const { sendMail, isMailConfigured, passwordResetEmail } = require("../utils/mailer");
-const { ROLE_SLUGS } = require("../constants");
-const settingService = require("./setting.service");
-const { userSelect } = require("./user.service");
+import crypto from "crypto";
+import { prisma, User, PasswordReset } from "../models/index.model.js";
+import { ApiError, hashPassword, comparePassword, signToken } from "../utils/index.js";
+import { isProd, frontendUrl, jwt as jwtConfig } from "../config/env.js";
+import { sendMail, isMailConfigured, passwordResetEmail } from "../utils/mailer.js";
+import { ROLE_SLUGS } from "../constants/index.js";
+import * as settingService from "./setting.service.js";
+import { userSelect } from "./user.service.js";
 
 const sha256 = (v) => crypto.createHash("sha256").update(v).digest("hex");
 
@@ -102,4 +102,4 @@ const resetPassword = async ({ token, newPassword }) => {
   ]);
 };
 
-module.exports = { login, getProfile, updateProfile, changePassword, forgotPassword, resetPassword };
+export { login, getProfile, updateProfile, changePassword, forgotPassword, resetPassword };

@@ -1,4 +1,4 @@
-const { z, email, password, phone } = require("./common.validator");
+import { z, email, password, phone } from "./common.validator.js";
 
 const login = { body: z.object({ email, password }) };
 
@@ -31,4 +31,4 @@ const resetPassword = {
     .refine((d) => d.newPassword === d.confirmPassword, { message: "Passwords do not match", path: ["confirmPassword"] }),
 };
 
-module.exports = { login, updateProfile, changePassword, forgotPassword, resetPassword };
+export { login, updateProfile, changePassword, forgotPassword, resetPassword };

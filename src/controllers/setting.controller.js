@@ -1,5 +1,5 @@
-const { settingService } = require("../services/index.service");
-const { success, created } = require("../utils");
+import { settingService } from "../services/index.service.js";
+import { success, created } from "../utils/index.js";
 
 // ?format=grouped -> { general: { key: value } }, otherwise full rows
 const list = async (req, res) => {
@@ -28,4 +28,4 @@ const remove = async (req, res) => {
   success(res, null, "Setting deleted");
 };
 
-module.exports = { list, listPublic, passwordPolicy, getByKey, create, update, bulkUpdate, remove };
+export { list, listPublic, passwordPolicy, getByKey, create, update, bulkUpdate, remove };

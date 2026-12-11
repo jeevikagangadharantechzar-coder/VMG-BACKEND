@@ -1,5 +1,5 @@
-const nodemailer = require("nodemailer");
-const { mail } = require("../config/env");
+import nodemailer from "nodemailer";
+import { mail } from "../config/env.js";
 
 let transporter = null;
 const isMailConfigured = () => Boolean(mail.host);
@@ -47,4 +47,4 @@ const passwordResetEmail = ({ name, link, minutes, company }) => ({
   </div>`,
 });
 
-module.exports = { sendMail, isMailConfigured, passwordResetEmail };
+export { sendMail, isMailConfigured, passwordResetEmail };

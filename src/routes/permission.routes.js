@@ -1,7 +1,7 @@
-const { Router } = require("express");
-const { permissionController: c } = require("../controllers/index.controller");
-const { permissionValidator: v } = require("../validators/index.validator");
-const { authenticate, authorize, validate } = require("../middlewares/index.middleware");
+import { Router } from "express";
+import { permissionController as c } from "../controllers/index.controller.js";
+import { permissionValidator as v } from "../validators/index.validator.js";
+import { authenticate, authorize, validate } from "../middlewares/index.middleware.js";
 
 const router = Router();
 router.use(authenticate);
@@ -12,4 +12,4 @@ router.get("/:id", authorize("permissions.view"), validate(v.getById), c.getById
 router.put("/:id", authorize("permissions.update"), validate(v.update), c.update);
 router.delete("/:id", authorize("permissions.delete"), validate(v.remove), c.remove);
 
-module.exports = router;
+export default router;

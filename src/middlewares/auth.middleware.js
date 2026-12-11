@@ -1,6 +1,6 @@
-const { User } = require("../models/index.model");
-const { ApiError, verifyToken } = require("../utils");
-const { ROLE_SLUGS } = require("../constants");
+import { User } from "../models/index.model.js";
+import { ApiError, verifyToken } from "../utils/index.js";
+import { ROLE_SLUGS } from "../constants/index.js";
 
 /**
  * Verifies the Bearer token and loads the user with role + permissions from the DB
@@ -66,4 +66,4 @@ const allowRoles = (...slugs) => (req, res, next) => {
   next();
 };
 
-module.exports = { authenticate, authorize, authorizeAny, allowRoles, hasPermission };
+export { authenticate, authorize, authorizeAny, allowRoles, hasPermission };

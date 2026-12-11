@@ -1,13 +1,11 @@
 // Central access point for all Prisma models (schemas live in prisma/schema/*.prisma).
-// Usage: const { User, Role } = require("../models/index.model");
-const prisma = require("../config/db");
+// Usage: import { User, Role } from "../models/index.model.js";
+import prisma from "../config/db.js";
 
-module.exports = {
-  prisma,
-  User: prisma.user,
-  Role: prisma.role,
-  Permission: prisma.permission,
-  RolePermission: prisma.rolePermission,
-  Setting: prisma.setting,
-  PasswordReset: prisma.passwordReset,
-};
+export { prisma };
+export const User = prisma.user;
+export const Role = prisma.role;
+export const Permission = prisma.permission;
+export const RolePermission = prisma.rolePermission;
+export const Setting = prisma.setting;
+export const PasswordReset = prisma.passwordReset;

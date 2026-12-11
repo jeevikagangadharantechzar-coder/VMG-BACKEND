@@ -1,5 +1,3 @@
-const roles = require("./roles.constant");
-const permissions = require("./permissions.constant");
-const settings = require("./settings.constant");
-
-module.exports = { ...roles, ...permissions, ...settings };
+export * from "./roles.constant.js";
+export * from "./permissions.constant.js";
+export * from "./settings.constant.js";

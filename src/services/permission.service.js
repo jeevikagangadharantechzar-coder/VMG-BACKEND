@@ -1,6 +1,6 @@
-const { Permission } = require("../models/index.model");
-const { ApiError } = require("../utils");
-const { permissionKey } = require("../constants");
+import { Permission } from "../models/index.model.js";
+import { ApiError } from "../utils/index.js";
+import { permissionKey } from "../constants/index.js";
 
 const list = async ({ module, grouped } = {}) => {
   const items = await Permission.findMany({
@@ -34,4 +34,4 @@ const remove = async (id) => {
   await Permission.delete({ where: { id } });
 };
 
-module.exports = { list, getById, create, update, remove };
+export { list, getById, create, update, remove };

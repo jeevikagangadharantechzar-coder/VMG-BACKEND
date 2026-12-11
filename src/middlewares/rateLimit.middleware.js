@@ -1,4 +1,4 @@
-const { rateLimit } = require("express-rate-limit");
+import { rateLimit } from "express-rate-limit";
 
 // Brute-force protection for login / forgot-password.
 const authLimiter = rateLimit({
@@ -9,4 +9,4 @@ const authLimiter = rateLimit({
   message: { success: false, message: "Too many attempts. Please try again in 15 minutes" },
 });
 
-module.exports = { authLimiter };
+export { authLimiter };

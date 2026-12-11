@@ -1,7 +1,7 @@
-const { Router } = require("express");
-const { userController: c } = require("../controllers/index.controller");
-const { userValidator: v } = require("../validators/index.validator");
-const { authenticate, authorize, validate } = require("../middlewares/index.middleware");
+import { Router } from "express";
+import { userController as c } from "../controllers/index.controller.js";
+import { userValidator as v } from "../validators/index.validator.js";
+import { authenticate, authorize, validate } from "../middlewares/index.middleware.js";
 
 const router = Router();
 router.use(authenticate);
@@ -14,4 +14,4 @@ router.patch("/:id/status", authorize("users.update"), validate(v.updateStatus),
 router.put("/:id/password", authorize("users.update"), validate(v.resetPassword), c.resetPassword);
 router.delete("/:id", authorize("users.delete"), validate(v.remove), c.remove);
 
-module.exports = router;
+export default router;

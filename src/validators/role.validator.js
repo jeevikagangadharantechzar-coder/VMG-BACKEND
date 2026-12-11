@@ -1,4 +1,4 @@
-const { z, idParam, listQuery } = require("./common.validator");
+import { z, idParam, listQuery } from "./common.validator.js";
 
 const slug = z.string().trim().toLowerCase().regex(/^[a-z0-9_]+$/, "Slug may contain a-z, 0-9 and _ only").max(50);
 const permissionRefs = z.array(z.union([z.coerce.number().int().positive(), z.string().trim().min(3)])); // ids or keys
@@ -30,4 +30,5 @@ const update = {
 
 const setPermissions = { params: idParam, body: z.object({ permissions: permissionRefs }) };
 
-module.exports = { list, getById, create, update, setPermissions, remove: getById };
+const remove = getById;
+export { list, getById, create, update, setPermissions, remove };

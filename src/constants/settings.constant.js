@@ -29,4 +29,4 @@ const DEFAULT_SETTINGS = [
   { key: "billing.default_credit_terms_days", value: "30", type: "NUMBER", group: "billing", label: "Default credit terms (days)" },
 ];
 
-module.exports = { DEFAULT_SETTINGS };
+export { DEFAULT_SETTINGS };

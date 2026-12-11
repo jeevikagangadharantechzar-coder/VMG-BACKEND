@@ -12,4 +12,4 @@ class ApiError extends Error {
   static conflict(msg = "Resource already exists") { return new ApiError(409, msg); }
 }
 
-module.exports = ApiError;
+export default ApiError;

@@ -1,4 +1,4 @@
-const { z } = require("./common.validator");
+import { z } from "./common.validator.js";
 
 const key = z.string().trim().regex(/^[a-z0-9_]+(\.[a-z0-9_]+)*$/, "Key format: group.name (a-z, 0-9, _)").max(150);
 const value = z.union([z.string(), z.number(), z.boolean(), z.array(z.any()), z.record(z.string(), z.any()), z.null()]);
@@ -34,4 +34,5 @@ const update = {
 // { "settings": { "general.company_name": "VMG", "security.password_min_length": 10 } }
 const bulkUpdate = { body: z.object({ settings: z.record(key, value) }) };
 
-module.exports = { list, getByKey, create, update, bulkUpdate, remove: getByKey };
+const remove = keyParam;
+export { list, getByKey, create, update, bulkUpdate, remove };

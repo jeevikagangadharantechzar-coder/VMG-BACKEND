@@ -1,5 +1,5 @@
-const { authService } = require("../services/index.service");
-const { success } = require("../utils");
+import { authService } from "../services/index.service.js";
+import { success } from "../utils/index.js";
 
 const login = async (req, res) => success(res, await authService.login(req.body), "Login successful");
 
@@ -22,4 +22,4 @@ const resetPassword = async (req, res) => {
   success(res, null, "Password reset successfully. Please log in");
 };
 
-module.exports = { login, logout, me, updateProfile, changePassword, forgotPassword, resetPassword };
+export { login, logout, me, updateProfile, changePassword, forgotPassword, resetPassword };

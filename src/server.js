@@ -1,6 +1,6 @@
-const { port, nodeEnv } = require("./config/env");
-const app = require("./app");
-const prisma = require("./config/db");
+import { port, nodeEnv } from "./config/env.js";
+import app from "./app.js";
+import prisma from "./config/db.js";
 
 const server = app.listen(port, (err) => {
   if (err) {

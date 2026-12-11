@@ -1,7 +1,7 @@
-const jwt = require("jsonwebtoken");
-const { jwt: jwtConfig } = require("../config/env");
+import jwt from "jsonwebtoken";
+import { jwt as jwtConfig } from "../config/env.js";
 
 const signToken = (payload) => jwt.sign(payload, jwtConfig.secret, { expiresIn: jwtConfig.expiresIn });
 const verifyToken = (token) => jwt.verify(token, jwtConfig.secret);
 
-module.exports = { signToken, verifyToken };
+export { signToken, verifyToken };
