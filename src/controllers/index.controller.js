@@ -1,0 +1,7 @@
+// Single entry point for all controllers.
+// Usage: import { userController } from "../controllers/index.controller.js";
+export * as authController from "./auth.controller.js";
+export * as userController from "./user.controller.js";
+export * as roleController from "./role.controller.js";
+export * as permissionController from "./permission.controller.js";
+export * as settingController from "./setting.controller.js";

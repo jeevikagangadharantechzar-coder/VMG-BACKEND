@@ -1,0 +1,28 @@
+// Single entry point for all routes, mounted at /api in app.js.
+import { Router } from "express";
+import prisma from "../config/db.js";
+import authRoutes from "./auth.routes.js";
+import userRoutes from "./user.routes.js";
+import roleRoutes from "./role.routes.js";
+import permissionRoutes from "./permission.routes.js";
+import settingRoutes from "./setting.routes.js";
+
+const router = Router();
+
+// Health check for uptime monitors / load balancers: also verifies the DB connection.
+router.get("/health", async (req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.json({ success: true, status: "ok", db: "up", uptime: Math.round(process.uptime()), time: new Date().toISOString() });
+  } catch {
+    res.status(503).json({ success: false, status: "error", db: "down", time: new Date().toISOString() });
+  }
+});
+
+router.use("/auth", authRoutes);
+router.use("/users", userRoutes);
+router.use("/roles", roleRoutes);
+router.use("/permissions", permissionRoutes);
+router.use("/settings", settingRoutes);
+
+export default router;
