@@ -14,15 +14,31 @@ async function seedPermissions() {
   const toCreate = DEFAULT_PERMISSIONS.filter((p) => !existing.has(p.key));
   if (toCreate.length) await prisma.permission.createMany({ data: toCreate });
   console.log(`Permissions: ${toCreate.length} added, ${existing.size} already present`);
+  return new Set(toCreate.map((p) => p.key));
 }
 
-async function seedRoles() {
+/**
+ * Creates missing default roles with their default permissions.
+ * For roles that already exist, only permissions NEW in this run are granted (per the role defaults),
+ * so permissions an admin removed on purpose are never added back.
+ */
+async function seedRoles(newKeys = new Set()) {
   const permissions = await prisma.permission.findMany({ select: { id: true, key: true } });
   const idByKey = new Map(permissions.map((p) => [p.key, p.id]));
 
   for (const r of DEFAULT_ROLES) {
     const found = await prisma.role.findUnique({ where: { slug: r.slug } });
-    if (found) continue;
+    if (found) {
+      const grant = (DEFAULT_ROLE_PERMISSIONS[r.slug] || []).filter((k) => newKeys.has(k) && idByKey.has(k));
+      if (grant.length) {
+        await prisma.rolePermission.createMany({
+          data: grant.map((k) => ({ roleId: found.id, permissionId: idByKey.get(k) })),
+          skipDuplicates: true,
+        });
+        console.log(`Role ${r.name}: granted new permissions ${grant.join(", ")}`);
+      }
+      continue;
+    }
     const keys = DEFAULT_ROLE_PERMISSIONS[r.slug] || [];
     await prisma.role.create({
       data: {
@@ -63,8 +79,8 @@ async function seedSuperAdmin() {
 
 (async () => {
   try {
-    await seedPermissions();
-    await seedRoles();
+    const newKeys = await seedPermissions();
+    await seedRoles(newKeys);
     await seedSettings();
     await seedSuperAdmin();
   } catch (e) {

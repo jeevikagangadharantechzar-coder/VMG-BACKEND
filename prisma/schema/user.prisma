@@ -13,6 +13,7 @@ model User {
   avatar            String?
   status            UserStatus   @default(ACTIVE)
   roleId            Int          @map("role_id")
+  customerId        Int?         @map("customer_id") // set for customer logins
   lastLoginAt       DateTime?    @map("last_login_at")
   passwordChangedAt DateTime?    @map("password_changed_at")
   createdBy         Int?         @map("created_by")
@@ -21,10 +22,12 @@ model User {
   deletedAt         DateTime?    @map("deleted_at")
 
   role           Role            @relation(fields: [roleId], references: [id])
+  customer       Customer?       @relation(fields: [customerId], references: [id])
   passwordResets PasswordReset[]
   settingUpdates Setting[]       @relation("SettingUpdatedBy")
 
   @@index([roleId])
+  @@index([customerId])
   @@index([status])
   @@map("users")
 }

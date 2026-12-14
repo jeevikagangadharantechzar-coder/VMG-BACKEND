@@ -1,0 +1,1781 @@
+{
+  "info": {
+    "name": "VMG Backend API",
+    "description": "A. ADMIN PANEL (Web): users, roles, permissions, settings, customers.\nB. MOBILE APP (Driver & Customer): login, profile, password, customer registration.\nC. CUSTOMER APPROVAL: admin approves/rejects registrations, then what the customer app sees.\nD. PROFILE PICTURE: upload as base64 JSON (or multipart file).\nE. CLEANUP: deletes the test data.\n\nSetup: set `password` (SEED_ADMIN_PASSWORD from .env) in Variables, then Run collection top to bottom.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test(\"Status is 200 OK\", () => pm.response.to.have.status(200));",
+          "pm.test(\"success is true\", () => pm.expect(pm.response.json().success).to.eql(true));"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api"
+    },
+    {
+      "key": "adminEmail",
+      "value": "admin@vmg.com"
+    },
+    {
+      "key": "password",
+      "value": ""
+    },
+    {
+      "key": "testPassword",
+      "value": "Test@1234"
+    },
+    {
+      "key": "testPassword2",
+      "value": "Test@5678"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "driverToken",
+      "value": ""
+    },
+    {
+      "key": "customerToken",
+      "value": ""
+    },
+    {
+      "key": "individualToken",
+      "value": ""
+    },
+    {
+      "key": "photoToken",
+      "value": ""
+    },
+    {
+      "key": "photoCustomerId",
+      "value": ""
+    },
+    {
+      "key": "photoEmail",
+      "value": ""
+    },
+    {
+      "key": "driverRoleId",
+      "value": ""
+    },
+    {
+      "key": "roleId",
+      "value": ""
+    },
+    {
+      "key": "permissionId",
+      "value": ""
+    },
+    {
+      "key": "userId",
+      "value": ""
+    },
+    {
+      "key": "driverEmail",
+      "value": ""
+    },
+    {
+      "key": "companyCustomerId",
+      "value": ""
+    },
+    {
+      "key": "individualCustomerId",
+      "value": ""
+    },
+    {
+      "key": "adminCustomerId",
+      "value": ""
+    },
+    {
+      "key": "customerEmail",
+      "value": ""
+    },
+    {
+      "key": "individualEmail",
+      "value": ""
+    },
+    {
+      "key": "resetToken",
+      "value": ""
+    },
+    {
+      "key": "settingKey",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "A. ADMIN PANEL (Web)",
+      "description": "Used by the web admin panel: Super Admin, Admin, Planner, Finance, Management. Access is controlled by role permissions. Driver/customer tokens get 403 here.",
+      "item": [
+        {
+          "name": "1. Admin Login & Profile",
+          "description": "Admin's own login, profile and logout.",
+          "item": [
+            {
+              "name": "Admin Login",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const j = pm.response.json();",
+                      "try { const v = j.data.token; if (v !== undefined && v !== null) pm.collectionVariables.set(\"token\", v); } catch (e) {}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "description": "Run first. Saves {{token}} for all admin requests.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/login",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Admin Me",
+              "request": {
+                "method": "GET",
+                "description": "Profile + role + permissions. Use `permissions` to show/hide menus.",
+                "header": [],
+                "url": "{{baseUrl}}/auth/me"
+              }
+            },
+            {
+              "name": "Admin Update profile",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/me",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Super Admin\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Roles",
+          "description": "Roles and the permission matrix. Permission: roles.*",
+          "item": [
+            {
+              "name": "List roles",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const j = pm.response.json();",
+                      "try { const v = j.data.find(r => r.slug === \"driver\").id; if (v !== undefined && v !== null) pm.collectionVariables.set(\"driverRoleId\", v); } catch (e) {}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/roles?page=1&limit=50"
+              }
+            },
+            {
+              "name": "Create role",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const j = pm.response.json();",
+                      "try { const v = j.data.id; if (v !== undefined && v !== null) pm.collectionVariables.set(\"roleId\", v); } catch (e) {}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/roles",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Test Role {{$timestamp}}\",\n  \"description\": \"Created from Postman\",\n  \"permissions\": [\n    \"trips.view\",\n    \"tickets.view\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Get role",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/roles/{{roleId}}"
+              }
+            },
+            {
+              "name": "Update role",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/roles/{{roleId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"description\": \"Updated from Postman\",\n  \"isActive\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Set role permissions",
+              "request": {
+                "method": "PUT",
+                "description": "Replaces the whole permission set (the matrix Save button).",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/roles/{{roleId}}/permissions",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"permissions\": [\n    \"trips.view\",\n    \"tickets.view\",\n    \"tickets.create\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Permissions",
+          "description": "Permission: permissions.*",
+          "item": [
+            {
+              "name": "List permissions (grouped)",
+              "request": {
+                "method": "GET",
+                "description": "Rows for the role permission matrix.",
+                "header": [],
+                "url": "{{baseUrl}}/permissions?grouped=true"
+              }
+            },
+            {
+              "name": "Create permission",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const j = pm.response.json();",
+                      "try { const v = j.data.id; if (v !== undefined && v !== null) pm.collectionVariables.set(\"permissionId\", v); } catch (e) {}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/permissions",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"module\": \"reports\",\n  \"action\": \"print_{{$timestamp}}\",\n  \"description\": \"Print reports\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Get permission",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/permissions/{{permissionId}}"
+              }
+            },
+            {
+              "name": "Update permission",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/permissions/{{permissionId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"description\": \"Print reports (updated)\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Users (drivers / staff)",
+          "description": "Permission: users.*. Creates the test driver used by the Mobile App section. Customers are created under 'Customers'.",
+          "item": [
+            {
+              "name": "List users",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/users?page=1&limit=10&search=&roleId=&status="
+              }
+            },
+            {
+              "name": "Create user - Driver",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const j = pm.response.json();",
+                      "try { const v = j.data.id; if (v !== undefined && v !== null) pm.collectionVariables.set(\"userId\", v); } catch (e) {}",
+                      "try { const v = j.data.email; if (v !== undefined && v !== null) pm.collectionVariables.set(\"driverEmail\", v); } catch (e) {}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "description": "Replace the email with your own to receive emails. Saved to {{driverEmail}}.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/users",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Test Driver\",\n  \"email\": \"driver_{{$timestamp}}@vmg.com\",\n  \"phone\": \"+60123456789\",\n  \"password\": \"{{testPassword}}\",\n  \"roleId\": {{driverRoleId}}\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Get user",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/users/{{userId}}"
+              }
+            },
+            {
+              "name": "Update user",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const j = pm.response.json();",
+                      "try { const v = j.data.email; if (v !== undefined && v !== null) pm.collectionVariables.set(\"driverEmail\", v); } catch (e) {}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "description": "You can also send \"email\". The new email is saved to {{driverEmail}}.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/users/{{userId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Test Driver Updated\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Change status",
+              "request": {
+                "method": "PATCH",
+                "description": "ACTIVE | INACTIVE | BLOCKED. Non-ACTIVE users cannot log in.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/users/{{userId}}/status",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"ACTIVE\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Admin reset password",
+              "request": {
+                "method": "PUT",
+                "description": "Admin sets a new password for a user (no old password needed).",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/users/{{userId}}/password",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"newPassword\": \"{{testPassword}}\",\n  \"confirmPassword\": \"{{testPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. Settings",
+          "description": "Permission: settings.view / settings.update",
+          "item": [
+            {
+              "name": "List settings",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/settings?format=grouped"
+              }
+            },
+            {
+              "name": "Get setting",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/settings/general.company_name"
+              }
+            },
+            {
+              "name": "Bulk update (Save button)",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/settings",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"settings\": {\n    \"general.company_name\": \"VMG Transport\",\n    \"security.password_min_length\": 8\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Update one",
+              "request": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/settings/general.company_name",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"value\": \"VMG Transport\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Create setting",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const j = pm.response.json();",
+                      "try { const v = j.data.key; if (v !== undefined && v !== null) pm.collectionVariables.set(\"settingKey\", v); } catch (e) {}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/settings",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"key\": \"test.flag_{{$timestamp}}\",\n  \"value\": true,\n  \"type\": \"BOOLEAN\",\n  \"group\": \"test\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Delete setting",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "{{baseUrl}}/settings/{{settingKey}}"
+              }
+            }
+          ]
+        },
+        {
+          "name": "6. Customers (Web / Customers, Customer Detail)",
+          "description": "Permission: customers.*. Admin keys in a customer directly: approved at once, Customer ID assigned. Registration from the app + approval is in section C.",
+          "item": [
+            {
+              "name": "List customers",
+              "request": {
+                "method": "GET",
+                "description": "Filters: status = PENDING_APPROVAL | ACTIVE | REJECTED | INACTIVE, type = COMPANY | INDIVIDUAL, zone, state, search (name, Customer ID, reg no, phone, email).",
+                "header": [],
+                "url": "{{baseUrl}}/customers?page=1&limit=10&search=&status=&type=&zone=&state="
+              }
+            },
+            {
+              "name": "Create customer (admin)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const j = pm.response.json();",
+                      "try { const v = j.data.id; if (v !== undefined && v !== null) pm.collectionVariables.set(\"adminCustomerId\", v); } catch (e) {}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "description": "Same groups as registration + optional `vmg`. email/password optional (creates the customer's login). Status ACTIVE, Customer ID assigned.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/customers",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerType\": \"COMPANY\",\n  \"email\": \"admincust_{{$timestamp}}@vmg.com\",\n  \"password\": \"{{testPassword}}\",\n  \"company\": {\n    \"businessName\": \"CHUAN SIN SDN BHD\",\n    \"branchName\": \"IPOH 2\",\n    \"natureOfBusiness\": \"BOTTLED WATER SUPPLIER\",\n    \"companyRegistration\": \"197701001996\",\n    \"website\": \"https://www.spritzer.com.my\"\n  },\n  \"address\": {\n    \"addressLine1\": \"LOT 898, JALAN RESERVOIR\",\n    \"addressLine2\": \"OFF JALAN AIR KUNING\",\n    \"country\": \"MALAYSIA\",\n    \"zone\": \"NORTH\",\n    \"state\": \"PERAK\",\n    \"city\": \"TAIPING\",\n    \"postalCode\": \"34000\"\n  },\n  \"phone\": {\n    \"primaryPhone\": \"6058012663\",\n    \"secondaryPhone\": \"\",\n    \"fax\": \"\"\n  },\n  \"billing\": {\n    \"currency\": \"MYR\",\n    \"creditTermsDays\": 60,\n    \"invoiceFrequency\": \"SUMMARY\",\n    \"billingCycle\": \"MONTHLY\",\n    \"sstNumber\": \"A11-1808-22000010\",\n    \"tinNumber\": \"C884925000\",\n    \"einvoiceIdType\": \"BRN\",\n    \"einvoiceIdValue\": \"C884925000\",\n    \"serviceTaxB2bExempted\": false,\n    \"tonnage\": 400\n  },\n  \"contacts\": {\n    \"operation\": {\n      \"primary\": {\n        \"fullName\": \"Catherine\",\n        \"email\": \"idris@vmgtransport.com.my\",\n        \"mobileNo\": \"60162112117\",\n        \"phoneNo\": \"60162112117\",\n        \"ext\": \"\",\n        \"faxNo\": \"\"\n      },\n      \"secondary\": {\n        \"fullName\": \"\",\n        \"email\": \"\",\n        \"mobileNo\": \"\",\n        \"phoneNo\": \"\",\n        \"ext\": \"\",\n        \"faxNo\": \"\"\n      }\n    },\n    \"finance\": {\n      \"primary\": {\n        \"fullName\": \"CHIA ING YING\",\n        \"email\": \"idris@vmgtransport.com.my\",\n        \"mobileNo\": \"6058012663\",\n        \"phoneNo\": \"6058012663\",\n        \"ext\": \"\",\n        \"faxNo\": \"\"\n      },\n      \"secondary\": {\n        \"fullName\": \"NURUL AMERA\",\n        \"email\": \"name@company.com\",\n        \"mobileNo\": \"0123456789\",\n        \"phoneNo\": \"\",\n        \"ext\": \"\",\n        \"faxNo\": \"\"\n      }\n    },\n    \"pod\": {\n      \"primary\": {\n        \"fullName\": \"NURUL AMERA\",\n        \"email\": \"nor.asiah@vmglogistics.com\",\n        \"mobileNo\": \"6058012663\",\n        \"phoneNo\": \"6058012663\",\n        \"ext\": \"\",\n        \"faxNo\": \"\"\n      },\n      \"secondary\": {\n        \"fullName\": \"\",\n        \"email\": \"\",\n        \"mobileNo\": \"\",\n        \"phoneNo\": \"\",\n        \"ext\": \"\",\n        \"faxNo\": \"\"\n      }\n    }\n  },\n  \"vmg\": {\n    \"customerCategory\": \"QUOTED\",\n    \"isVendor\": false,\n    \"invoicePrefix\": \"CSN\",\n    \"salesCommission\": 2.5,\n    \"fixedCommissionFee\": 0,\n    \"podLocalHours\": 24,\n    \"podOutstationHours\": 72,\n    \"podMailDetails\": \"pod@chuansin.com.my\",\n    \"sendPodAsLink\": true,\n    \"sendInvoiceAsLink\": true,\n    \"sendCustomBondInPlanMail\": false\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Get customer",
+              "request": {
+                "method": "GET",
+                "description": "Full detail: company, personal, address, phone, billing, contacts, vmg (Set by VMG), approval, login.",
+                "header": [],
+                "url": "{{baseUrl}}/customers/{{adminCustomerId}}"
+              }
+            },
+            {
+              "name": "Update customer",
+              "request": {
+                "method": "PUT",
+                "description": "Send only the groups to change. A contacts group (operation / finance / pod) that is sent replaces the old one.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/customers/{{adminCustomerId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"billing\": {\n    \"creditTermsDays\": 30\n  },\n  \"vmg\": {\n    \"fixedCommissionFee\": 50\n  },\n  \"contacts\": {\n    \"pod\": {\n      \"primary\": {\n        \"fullName\": \"Siti Hajar\",\n        \"email\": \"siti@spritzer.com.my\",\n        \"mobileNo\": \"0125583321\",\n        \"phoneNo\": \"\",\n        \"ext\": \"\",\n        \"faxNo\": \"\"\n      }\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Deactivate customer",
+              "request": {
+                "method": "PATCH",
+                "description": "ACTIVE | INACTIVE. Inactive customers cannot sign in.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/customers/{{adminCustomerId}}/status",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"INACTIVE\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Activate customer",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/customers/{{adminCustomerId}}/status",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"ACTIVE\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "B. MOBILE APP (Driver & Customer)",
+      "description": "Driver and customer use the same auth endpoints. After login check data.user.role.slug ('driver' / 'customer'); for customers also data.user.customer.status (PENDING_APPROVAL shows 'Account under review', canBook unlocks booking).",
+      "item": [
+        {
+          "name": "1. Before Login (public)",
+          "description": "No token needed: splash, sign in, create account, forgot / reset password.",
+          "item": [
+            {
+              "name": "App config (public settings)",
+              "request": {
+                "method": "GET",
+                "description": "Company name, goods types, customer dropdowns.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "header": [],
+                "url": "{{baseUrl}}/settings/public"
+              }
+            },
+            {
+              "name": "Password policy",
+              "request": {
+                "method": "GET",
+                "auth": {
+                  "type": "noauth"
+                },
+                "header": [],
+                "url": "{{baseUrl}}/settings/password-policy"
+              }
+            },
+            {
+              "name": "Registration options (dropdowns)",
+              "request": {
+                "method": "GET",
+                "description": "Customer types, currencies, credit terms, invoice frequency, billing cycle, e-invoice ID types, countries, zones, states (with zone), password policy.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "header": [],
+                "url": "{{baseUrl}}/customers/registration-options"
+              }
+            },
+            {
+              "name": "Check email available",
+              "request": {
+                "method": "GET",
+                "description": "Step 1 'Email address': { available: true|false }.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "header": [],
+                "url": "{{baseUrl}}/customers/check-email?email=company_check@vmg.com"
+              }
+            },
+            {
+              "name": "Register - Company (6 steps)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const j = pm.response.json();",
+                      "try { const v = j.data.id; if (v !== undefined && v !== null) pm.collectionVariables.set(\"companyCustomerId\", v); } catch (e) {}",
+                      "try { const v = j.data.login.email; if (v !== undefined && v !== null) pm.collectionVariables.set(\"customerEmail\", v); } catch (e) {}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "description": "Sent once on 'Submit registration'. Groups = screens: company (step 1), address + phone (step 2), billing (step 3), contacts.operation / finance / pod (steps 4-6). Empty secondary contacts are ignored. To attach a profile picture use multipart (see folder E).",
+                "auth": {
+                  "type": "noauth"
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/customers/register",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerType\": \"COMPANY\",\n  \"email\": \"company_{{$timestamp}}@vmg.com\",\n  \"password\": \"{{testPassword}}\",\n  \"company\": {\n    \"businessName\": \"CHUAN SIN SDN BHD\",\n    \"branchName\": \"TAIPING\",\n    \"natureOfBusiness\": \"BOTTLED WATER SUPPLIER\",\n    \"companyRegistration\": \"197701001996\",\n    \"website\": \"https://www.spritzer.com.my\"\n  },\n  \"address\": {\n    \"addressLine1\": \"LOT 898, JALAN RESERVOIR\",\n    \"addressLine2\": \"OFF JALAN AIR KUNING\",\n    \"country\": \"MALAYSIA\",\n    \"zone\": \"NORTH\",\n    \"state\": \"PERAK\",\n    \"city\": \"TAIPING\",\n    \"postalCode\": \"34000\"\n  },\n  \"phone\": {\n    \"primaryPhone\": \"6058012663\",\n    \"secondaryPhone\": \"\",\n    \"fax\": \"\"\n  },\n  \"billing\": {\n    \"currency\": \"MYR\",\n    \"creditTermsDays\": 60,\n    \"invoiceFrequency\": \"SUMMARY\",\n    \"billingCycle\": \"MONTHLY\",\n    \"sstNumber\": \"A11-1808-22000010\",\n    \"tinNumber\": \"C884925000\",\n    \"einvoiceIdType\": \"BRN\",\n    \"einvoiceIdValue\": \"C884925000\",\n    \"serviceTaxB2bExempted\": false,\n    \"tonnage\": 400\n  },\n  \"contacts\": {\n    \"operation\": {\n      \"primary\": {\n        \"fullName\": \"Catherine\",\n        \"email\": \"idris@vmgtransport.com.my\",\n        \"mobileNo\": \"60162112117\",\n        \"phoneNo\": \"60162112117\",\n        \"ext\": \"\",\n        \"faxNo\": \"\"\n      },\n      \"secondary\": {\n        \"fullName\": \"\",\n        \"email\": \"\",\n        \"mobileNo\": \"\",\n        \"phoneNo\": \"\",\n        \"ext\": \"\",\n        \"faxNo\": \"\"\n      }\n    },\n    \"finance\": {\n      \"primary\": {\n        \"fullName\": \"CHIA ING YING\",\n        \"email\": \"idris@vmgtransport.com.my\",\n        \"mobileNo\": \"6058012663\",\n        \"phoneNo\": \"6058012663\",\n        \"ext\": \"\",\n        \"faxNo\": \"\"\n      },\n      \"secondary\": {\n        \"fullName\": \"NURUL AMERA\",\n        \"email\": \"name@company.com\",\n        \"mobileNo\": \"0123456789\",\n        \"phoneNo\": \"\",\n        \"ext\": \"\",\n        \"faxNo\": \"\"\n      }\n    },\n    \"pod\": {\n      \"primary\": {\n        \"fullName\": \"NURUL AMERA\",\n        \"email\": \"nor.asiah@vmglogistics.com\",\n        \"mobileNo\": \"6058012663\",\n        \"phoneNo\": \"6058012663\",\n        \"ext\": \"\",\n        \"faxNo\": \"\"\n      },\n      \"secondary\": {\n        \"fullName\": \"\",\n        \"email\": \"\",\n        \"mobileNo\": \"\",\n        \"phoneNo\": \"\",\n        \"ext\": \"\",\n        \"faxNo\": \"\"\n      }\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Register - Individual (2 steps)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const j = pm.response.json();",
+                      "try { const v = j.data.id; if (v !== undefined && v !== null) pm.collectionVariables.set(\"individualCustomerId\", v); } catch (e) {}",
+                      "try { const v = j.data.login.email; if (v !== undefined && v !== null) pm.collectionVariables.set(\"individualEmail\", v); } catch (e) {}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "description": "multipart/form-data: JSON in the 'data' field. Enable 'profilePicture' (File) to attach a photo. Billing is fixed to pay per trip; IC/passport is used as the e-invoice ID.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "header": [],
+                "url": "{{baseUrl}}/customers/register",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "data",
+                      "type": "text",
+                      "value": "{\n  \"customerType\": \"INDIVIDUAL\",\n  \"email\": \"individual_{{$timestamp}}@vmg.com\",\n  \"password\": \"{{testPassword}}\",\n  \"personal\": {\n    \"fullName\": \"Aisyah binti Rahman\",\n    \"icPassportNo\": \"900514-08-5522\",\n    \"mobileNo\": \"0123456789\",\n    \"alternatePhone\": \"\"\n  },\n  \"address\": {\n    \"addressLine1\": \"No. 12, Jalan Kenanga 3\",\n    \"addressLine2\": \"Taman Kenanga\",\n    \"country\": \"MALAYSIA\",\n    \"state\": \"PERAK\",\n    \"city\": \"IPOH\",\n    \"postalCode\": \"30010\"\n  }\n}"
+                    },
+                    {
+                      "key": "profilePicture",
+                      "type": "file",
+                      "src": [],
+                      "disabled": true
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "Forgot password",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const j = pm.response.json();",
+                      "try { const v = j.data.resetToken; if (v !== undefined && v !== null) pm.collectionVariables.set(\"resetToken\", v); } catch (e) {}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "description": "Emails a reset link. In development without SMTP the token is returned and saved.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/forgot-password",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{driverEmail}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Reset password",
+              "request": {
+                "method": "POST",
+                "auth": {
+                  "type": "noauth"
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/reset-password",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"{{resetToken}}\",\n  \"newPassword\": \"{{testPassword}}\",\n  \"confirmPassword\": \"{{testPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Driver",
+          "description": "Driver app. Uses {{driverToken}}.",
+          "item": [
+            {
+              "name": "Driver Login",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const j = pm.response.json();",
+                      "try { const v = j.data.token; if (v !== undefined && v !== null) pm.collectionVariables.set(\"driverToken\", v); } catch (e) {}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "description": "role.slug = driver.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/login",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{driverEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Driver Me (app start)",
+              "request": {
+                "method": "GET",
+                "description": "Call on app start (401 -> go to login).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{driverToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/auth/me"
+              }
+            },
+            {
+              "name": "Driver Update profile",
+              "request": {
+                "method": "PUT",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{driverToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/me",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Test Driver\",\n  \"phone\": \"+60123456789\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Driver Change password",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const j = pm.response.json();",
+                      "try { const v = j.data.token; if (v !== undefined && v !== null) pm.collectionVariables.set(\"driverToken\", v); } catch (e) {}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "description": "Returns a NEW token: replace the saved one.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{driverToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/change-password",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"currentPassword\": \"{{testPassword}}\",\n  \"newPassword\": \"{{testPassword2}}\",\n  \"confirmPassword\": \"{{testPassword2}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Driver Logout",
+              "request": {
+                "method": "POST",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{driverToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/auth/logout"
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Customer (pending approval)",
+          "description": "Customer app right after registration. Uses {{customerToken}}.",
+          "item": [
+            {
+              "name": "Customer Login",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const j = pm.response.json();",
+                      "try { const v = j.data.token; if (v !== undefined && v !== null) pm.collectionVariables.set(\"customerToken\", v); } catch (e) {}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "description": "data.user.customer = { customerCode: null, status: PENDING_APPROVAL, canBook: false } -> show 'Account under review'.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/login",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{customerEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Customer Me (app start)",
+              "request": {
+                "method": "GET",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{customerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/auth/me"
+              }
+            },
+            {
+              "name": "My customer profile",
+              "request": {
+                "method": "GET",
+                "description": "Full registration details ('View submitted details').",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{customerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/customers/me"
+              }
+            },
+            {
+              "name": "Update my profile (while pending)",
+              "request": {
+                "method": "PUT",
+                "description": "While pending/rejected every group can be changed. After approval company, personal and billing are locked (403).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{customerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/customers/me",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"billing\": {\n    \"creditTermsDays\": 30\n  },\n  \"phone\": {\n    \"secondaryPhone\": \"0129998888\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Customer Change password",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const j = pm.response.json();",
+                      "try { const v = j.data.token; if (v !== undefined && v !== null) pm.collectionVariables.set(\"customerToken\", v); } catch (e) {}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{customerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/change-password",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"currentPassword\": \"{{testPassword}}\",\n  \"newPassword\": \"{{testPassword2}}\",\n  \"confirmPassword\": \"{{testPassword2}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Customer Logout",
+              "request": {
+                "method": "POST",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{customerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/auth/logout"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "C. CUSTOMER APPROVAL (Web review -> Customer app)",
+      "description": "Web / Customer Approval screen, then what the customer app sees.",
+      "item": [
+        {
+          "name": "1. Admin reviews registrations",
+          "description": "Permission: customers.view + customers.approve",
+          "item": [
+            {
+              "name": "Pending registrations",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/customers?status=PENDING_APPROVAL&page=1&limit=20"
+              }
+            },
+            {
+              "name": "Get registration",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/customers/{{companyCustomerId}}"
+              }
+            },
+            {
+              "name": "Approve company (assign Customer ID)",
+              "request": {
+                "method": "POST",
+                "description": "Body = the 'Set by VMG' fields (all optional). Assigns the Customer ID (e.g. CID00051) and emails it to the customer.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/customers/{{companyCustomerId}}/approve",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerCategory\": \"QUOTED\",\n  \"isVendor\": false,\n  \"invoicePrefix\": \"CSN\",\n  \"salesCommission\": 2.5,\n  \"fixedCommissionFee\": 0,\n  \"podLocalHours\": 24,\n  \"podOutstationHours\": 72,\n  \"podMailDetails\": \"pod@chuansin.com.my\",\n  \"sendPodAsLink\": true,\n  \"sendInvoiceAsLink\": true,\n  \"sendCustomBondInPlanMail\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Reject individual (with reason)",
+              "request": {
+                "method": "POST",
+                "description": "Customer can sign in, sees the reason, fixes details and resubmits.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/customers/{{individualCustomerId}}/reject",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"IC copy does not match the name\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Customer app after review",
+          "description": "",
+          "item": [
+            {
+              "name": "Company Login (approved)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const j = pm.response.json();",
+                      "try { const v = j.data.token; if (v !== undefined && v !== null) pm.collectionVariables.set(\"customerToken\", v); } catch (e) {}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "description": "customer.status = ACTIVE, customerCode = CID....., canBook = true.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/login",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{customerEmail}}\",\n  \"password\": \"{{testPassword2}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Update contacts (approved)",
+              "request": {
+                "method": "PUT",
+                "description": "After approval: address, phone, contacts can still be changed.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{customerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/customers/me",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"contacts\": {\n    \"pod\": {\n      \"primary\": {\n        \"fullName\": \"Siti Hajar\",\n        \"email\": \"siti@spritzer.com.my\",\n        \"mobileNo\": \"0125583321\",\n        \"phoneNo\": \"\",\n        \"ext\": \"\",\n        \"faxNo\": \"\"\n      },\n      \"secondary\": {\n        \"fullName\": \"\",\n        \"email\": \"\",\n        \"mobileNo\": \"\",\n        \"phoneNo\": \"\",\n        \"ext\": \"\",\n        \"faxNo\": \"\"\n      }\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Individual Login (rejected)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const j = pm.response.json();",
+                      "try { const v = j.data.token; if (v !== undefined && v !== null) pm.collectionVariables.set(\"individualToken\", v); } catch (e) {}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "description": "customer.status = REJECTED with rejectionReason.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/login",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{individualEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Individual fixes details",
+              "request": {
+                "method": "PUT",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{individualToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/customers/me",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"personal\": {\n    \"fullName\": \"Aisyah Rahman\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "Individual resubmits",
+              "request": {
+                "method": "POST",
+                "description": "Status goes back to PENDING_APPROVAL.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{individualToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/customers/me/resubmit"
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Admin approves resubmission",
+          "description": "",
+          "item": [
+            {
+              "name": "Approve individual",
+              "request": {
+                "method": "POST",
+                "description": "Empty body: defaults from settings (POD hours, invoice prefix).",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/customers/{{individualCustomerId}}/approve",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "D. PROFILE PICTURE",
+      "description": "Picture can be sent two ways: (1) JSON with \"profilePicture\": \"data:image/png;base64,...\" (used here, runs without picking a file), or (2) multipart/form-data with a File field 'profilePicture' (plus the JSON in a 'data' text field on register). JPG / PNG / WEBP, max 2 MB.",
+      "item": [
+        {
+          "name": "Register with photo (base64)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json();",
+                  "try { const v = j.data.id; if (v !== undefined && v !== null) pm.collectionVariables.set(\"photoCustomerId\", v); } catch (e) {}",
+                  "try { const v = j.data.login.email; if (v !== undefined && v !== null) pm.collectionVariables.set(\"photoEmail\", v); } catch (e) {}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "description": "Response data.profilePicture = /uploads/customers/<file>. Open {{baseUrl without /api}}/uploads/customers/<file> to see it.",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/customers/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerType\": \"INDIVIDUAL\",\n  \"email\": \"photo_{{$timestamp}}@vmg.com\",\n  \"password\": \"{{testPassword}}\",\n  \"personal\": {\n    \"fullName\": \"Aisyah binti Rahman\",\n    \"icPassportNo\": \"900514-08-5522\",\n    \"mobileNo\": \"0123456789\",\n    \"alternatePhone\": \"\"\n  },\n  \"address\": {\n    \"addressLine1\": \"No. 12, Jalan Kenanga 3\",\n    \"addressLine2\": \"Taman Kenanga\",\n    \"country\": \"MALAYSIA\",\n    \"state\": \"PERAK\",\n    \"city\": \"IPOH\",\n    \"postalCode\": \"30010\"\n  },\n  \"profilePicture\": \"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Photo customer Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json();",
+                  "try { const v = j.data.token; if (v !== undefined && v !== null) pm.collectionVariables.set(\"photoToken\", v); } catch (e) {}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{photoEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "My profile picture (customer)",
+          "request": {
+            "method": "PUT",
+            "description": "Customer app: replace own picture. Old file is deleted.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{photoToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/customers/me/profile-picture",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"profilePicture\": \"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Set customer picture (admin)",
+          "request": {
+            "method": "PUT",
+            "description": "Admin web: Customer Detail > change picture.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/customers/{{photoCustomerId}}/profile-picture",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"profilePicture\": \"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "E. CLEANUP (deletes test data)",
+      "description": "Run last. Uses the admin token.",
+      "item": [
+        {
+          "name": "Delete test driver",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/users/{{userId}}"
+          }
+        },
+        {
+          "name": "Delete registered company",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/customers/{{companyCustomerId}}"
+          }
+        },
+        {
+          "name": "Delete registered individual",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/customers/{{individualCustomerId}}"
+          }
+        },
+        {
+          "name": "Delete admin-created customer",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/customers/{{adminCustomerId}}"
+          }
+        },
+        {
+          "name": "Delete photo customer",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/customers/{{photoCustomerId}}"
+          }
+        },
+        {
+          "name": "Delete test role",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/roles/{{roleId}}"
+          }
+        },
+        {
+          "name": "Delete test permission",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/permissions/{{permissionId}}"
+          }
+        }
+      ]
+    }
+  ]
+}

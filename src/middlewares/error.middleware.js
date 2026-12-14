@@ -1,4 +1,5 @@
 import { isProd } from "../config/env.js";
+import { removeUpload } from "./upload.middleware.js";
 
 const notFound = (req, res) => {
   res.status(404).json({ success: false, message: `Route not found: ${req.method} ${req.originalUrl}` });
@@ -28,6 +29,9 @@ const fromPrisma = (err) => {
 
 // eslint-disable-next-line no-unused-vars
 const errorHandler = (err, req, res, next) => {
+  // A failed request must not leave its uploaded file behind.
+  if (req.file?.url) removeUpload(req.file.url);
+
   let statusCode = err.statusCode || err.status || 500;
   let message = err.message || "Internal Server Error";
 

@@ -5,3 +5,4 @@ export * as userController from "./user.controller.js";
 export * as roleController from "./role.controller.js";
 export * as permissionController from "./permission.controller.js";
 export * as settingController from "./setting.controller.js";
+export * as customerController from "./customer.controller.js";

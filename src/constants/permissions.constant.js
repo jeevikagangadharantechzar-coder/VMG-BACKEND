@@ -8,7 +8,7 @@ const MODULES = {
   roles: ACTIONS,
   permissions: ACTIONS,
   settings: ["view", "update"],
-  customers: ACTIONS,
+  customers: [...ACTIONS, "approve"],
   bookings: [...ACTIONS, "submit"],
   trips: [...ACTIONS, "assign", "convert", "accept", "reject", "track"],
   pods: ["view", "upload", "verify"],

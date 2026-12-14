@@ -36,6 +36,7 @@ const authenticate = async (req, res, next) => {
     id: user.id,
     name: user.name,
     email: user.email,
+    customerId: user.customerId, // set for customer logins
     role: { id: user.role.id, name: user.role.name, slug: user.role.slug },
     isSuperAdmin: user.role.slug === ROLE_SLUGS.SUPER_ADMIN,
     permissions: user.role.permissions.map((rp) => rp.permission.key),
@@ -66,4 +67,10 @@ const allowRoles = (...slugs) => (req, res, next) => {
   next();
 };
 
-export { authenticate, authorize, authorizeAny, allowRoles, hasPermission };
+/** Only logins linked to a customer account (customer app /customers/me endpoints). */
+const requireCustomer = (req, res, next) => {
+  if (!req.user?.customerId) throw ApiError.forbidden("Only customer accounts can use this endpoint");
+  next();
+};
+
+export { authenticate, authorize, authorizeAny, allowRoles, hasPermission, requireCustomer };

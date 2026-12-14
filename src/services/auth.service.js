@@ -6,6 +6,7 @@ import { sendMail, isMailConfigured, passwordResetEmail } from "../utils/mailer.
 import { ROLE_SLUGS } from "../constants/index.js";
 import * as settingService from "./setting.service.js";
 import { userSelect } from "./user.service.js";
+import { summaryFor } from "./customer.service.js";
 
 const sha256 = (v) => crypto.createHash("sha256").update(v).digest("hex");
 
