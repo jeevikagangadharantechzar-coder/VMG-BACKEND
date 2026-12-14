@@ -2,7 +2,7 @@ import { port, nodeEnv } from "./config/env.js";
 import app from "./app.js";
 import prisma from "./config/db.js";
 
-const server = app.listen(port, async (err) => {
+const server = app.listen(port, (err) => {
   if (err) {
     console.error(
       err.code === "EADDRINUSE"
@@ -12,13 +12,6 @@ const server = app.listen(port, async (err) => {
     process.exit(1);
   }
   console.log(`Server running on http://localhost:${port} (${nodeEnv})`);
-
-  try {
-    await prisma.$queryRaw`SELECT 1`;
-    console.log("Database connected and running");
-  } catch (dbErr) {
-    console.error("Database connection failed:", dbErr.message);
-  }
 });
 
 let shuttingDown = false;
