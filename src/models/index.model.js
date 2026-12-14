@@ -9,3 +9,5 @@ export const Permission = prisma.permission;
 export const RolePermission = prisma.rolePermission;
 export const Setting = prisma.setting;
 export const PasswordReset = prisma.passwordReset;
+export const Customer = prisma.customer;
+export const CustomerContact = prisma.customerContact;

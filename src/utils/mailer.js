@@ -47,4 +47,50 @@ const passwordResetEmail = ({ name, link, minutes, company }) => ({
   </div>`,
 });
 
-export { sendMail, isMailConfigured, passwordResetEmail };
+
+// Simple branded email: title + paragraphs (plain text is escaped).
+const basicEmail = ({ company, subject, name, paragraphs, highlight }) => ({
+  subject: `${company} - ${subject}`,
+  text: [`Hi ${name},`, ...paragraphs, highlight ? `\n${highlight.label}: ${highlight.value}` : "", `\n${company}`].join("\n\n"),
+  html: `
+  <div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#222">
+    <h2 style="color:#0B4DA2">${escapeHtml(company)}</h2>
+    <p>Hi ${escapeHtml(name)},</p>
+    ${paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join("")}
+    ${highlight ? `<p style="font-size:18px">${escapeHtml(highlight.label)}: <b>${escapeHtml(highlight.value)}</b></p>` : ""}
+  </div>`,
+});
+
+const customerRegisteredEmail = ({ company, name }) =>
+  basicEmail({
+    company,
+    name,
+    subject: "Registration received",
+    paragraphs: [
+      "Thank you for registering with us. Our team will verify your company, billing and contact details.",
+      "You will receive your Customer ID by email once your account is approved. You can sign in now to check the status.",
+    ],
+  });
+
+const customerApprovedEmail = ({ company, name, customerCode }) =>
+  basicEmail({
+    company,
+    name,
+    subject: "Your account is approved",
+    paragraphs: ["Your customer account has been approved. You can now book trips, track deliveries and view invoices in the app."],
+    highlight: { label: "Your Customer ID", value: customerCode },
+  });
+
+const customerRejectedEmail = ({ company, name, reason }) =>
+  basicEmail({
+    company,
+    name,
+    subject: "Registration needs changes",
+    paragraphs: [
+      "We could not approve your registration yet.",
+      `Reason: ${reason}`,
+      "Please sign in to the app, update your details and submit again. Contact us if you have questions.",
+    ],
+  });
+
+export { sendMail, isMailConfigured, passwordResetEmail, customerRegisteredEmail, customerApprovedEmail, customerRejectedEmail };

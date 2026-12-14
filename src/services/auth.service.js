@@ -6,6 +6,7 @@ import { sendMail, isMailConfigured, passwordResetEmail } from "../utils/mailer.
 import { ROLE_SLUGS } from "../constants/index.js";
 import * as settingService from "./setting.service.js";
 import { userSelect } from "./user.service.js";
+import { summaryFor } from "./customer.service.js";
 
 const sha256 = (v) => crypto.createHash("sha256").update(v).digest("hex");
 
@@ -16,6 +17,7 @@ const getProfile = async (userId) => {
     select: {
       ...userSelect,
       role: { select: { id: true, name: true, slug: true, permissions: { select: { permission: { select: { key: true } } } } } },
+      customer: true,
     },
   });
   if (!user) throw ApiError.notFound("User not found");
@@ -27,6 +29,8 @@ const getProfile = async (userId) => {
     role,
     isSuperAdmin,
     permissions: isSuperAdmin ? ["*"] : permissions.map((p) => p.permission.key),
+    // Customer logins: status drives the app home (pending banner, booking locked until ACTIVE).
+    customer: summaryFor(user.customer) ?? null,
   };
 };
 

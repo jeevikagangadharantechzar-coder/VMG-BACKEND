@@ -1,3 +1,5 @@
+import { CUSTOMER_SETTINGS } from "./customer.constant.js";
+
 // Default application settings. Values are stored as strings and cast by `type`.
 const DEFAULT_SETTINGS = [
   // General
@@ -27,6 +29,9 @@ const DEFAULT_SETTINGS = [
   // Billing
   { key: "billing.invoice_prefix", value: "INV", type: "STRING", group: "billing", label: "Default invoice prefix" },
   { key: "billing.default_credit_terms_days", value: "30", type: "NUMBER", group: "billing", label: "Default credit terms (days)" },
+
+  // Customer onboarding dropdowns + Customer ID format
+  ...CUSTOMER_SETTINGS,
 ];
 
 export { DEFAULT_SETTINGS };

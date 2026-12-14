@@ -6,6 +6,7 @@ import userRoutes from "./user.routes.js";
 import roleRoutes from "./role.routes.js";
 import permissionRoutes from "./permission.routes.js";
 import settingRoutes from "./setting.routes.js";
+import customerRoutes from "./customer.routes.js";
 
 const router = Router();
 
@@ -24,5 +25,6 @@ router.use("/users", userRoutes);
 router.use("/roles", roleRoutes);
 router.use("/permissions", permissionRoutes);
 router.use("/settings", settingRoutes);
+router.use("/customers", customerRoutes);
 
 export default router;

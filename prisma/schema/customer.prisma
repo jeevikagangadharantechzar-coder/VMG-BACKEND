@@ -1,0 +1,123 @@
+// Customer onboarding (Figma: Customer App > 01 Onboarding & registration, Web > Customer Approval)
+
+enum CustomerType {
+  COMPANY
+  INDIVIDUAL
+}
+
+enum CustomerStatus {
+  PENDING_APPROVAL // registered from the app, waiting for VMG review
+  ACTIVE           // approved, Customer ID assigned
+  REJECTED         // rejected by VMG with a reason; customer can fix and resubmit
+  INACTIVE         // deactivated by VMG
+}
+
+enum ContactType {
+  OPERATION
+  FINANCE
+  POD
+}
+
+enum ContactPriority {
+  PRIMARY
+  SECONDARY
+}
+
+model Customer {
+  id             Int            @id @default(autoincrement())
+  customerCode   String?        @unique @map("customer_code") @db.VarChar(20) // "CID00051", assigned on approval
+  type           CustomerType
+  status         CustomerStatus @default(PENDING_APPROVAL)
+  profilePicture String?        @map("profile_picture")
+
+  // Company profile (COMPANY)
+  businessName        String? @map("business_name")
+  branchName          String? @map("branch_name")
+  natureOfBusiness    String? @map("nature_of_business")
+  companyRegistration String? @map("company_registration") @db.VarChar(50)
+  website             String? @db.VarChar(255)
+
+  // Personal details (INDIVIDUAL)
+  fullName     String? @map("full_name")
+  icPassportNo String? @map("ic_passport_no") @db.VarChar(30)
+
+  // Address
+  addressLine1 String  @map("address_line1")
+  addressLine2 String? @map("address_line2")
+  country      String  @db.VarChar(100)
+  zone         String? @db.VarChar(50)
+  state        String  @db.VarChar(100)
+  city         String  @db.VarChar(100)
+  postalCode   String  @map("postal_code") @db.VarChar(10)
+
+  // Phone (individual: primary = mobile no, secondary = alternate phone)
+  primaryPhone   String  @map("primary_phone") @db.VarChar(20)
+  secondaryPhone String? @map("secondary_phone") @db.VarChar(20)
+  fax            String? @db.VarChar(20)
+
+  // Billing & tax
+  currency              String   @default("MYR") @db.VarChar(10)
+  creditTermsDays       Int      @default(0) @map("credit_terms_days")
+  invoiceFrequency      String?  @map("invoice_frequency") @db.VarChar(30)
+  billingCycle          String   @default("SINGLE") @map("billing_cycle") @db.VarChar(20) // SINGLE (pay per trip) | WEEKLY | MONTHLY
+  sstNumber             String?  @map("sst_number") @db.VarChar(50)
+  tinNumber             String?  @map("tin_number") @db.VarChar(50)
+  einvoiceIdType        String?  @map("einvoice_id_type") @db.VarChar(20) // BRN | NRIC | PASSPORT | ARMY
+  einvoiceIdValue       String?  @map("einvoice_id_value") @db.VarChar(50)
+  serviceTaxB2bExempted Boolean  @default(false) @map("service_tax_b2b_exempted")
+  tonnage               Decimal? @db.Decimal(12, 2) // estimated tonnage per month
+
+  // ---- Set by VMG (customer cannot edit) ----
+  customerCategory   String?  @map("customer_category") @db.VarChar(30) // e.g. QUOTED
+  isVendor           Boolean  @default(false) @map("is_vendor")
+  invoicePrefix      String?  @map("invoice_prefix") @db.VarChar(20)
+  salesCommission    Decimal? @map("sales_commission") @db.Decimal(10, 2)
+  fixedCommissionFee Decimal? @map("fixed_commission_fee") @db.Decimal(10, 2)
+
+  // POD & mail settings (set by VMG)
+  podLocalHours            Int?    @map("pod_local_hours")
+  podOutstationHours       Int?    @map("pod_outstation_hours")
+  podMailDetails           String? @map("pod_mail_details") @db.Text
+  sendPodAsLink            Boolean @default(false) @map("send_pod_as_link")
+  sendInvoiceAsLink        Boolean @default(false) @map("send_invoice_as_link")
+  sendCustomBondInPlanMail Boolean @default(false) @map("send_custom_bond_in_plan_mail")
+
+  // Approval
+  submittedAt     DateTime? @map("submitted_at")
+  approvedAt      DateTime? @map("approved_at")
+  approvedBy      Int?      @map("approved_by")
+  rejectedAt      DateTime? @map("rejected_at")
+  rejectionReason String?   @map("rejection_reason") @db.VarChar(500)
+
+  createdBy Int?      @map("created_by") // admin who created it (null = self-registered)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  contacts CustomerContact[]
+  users    User[]
+
+  @@index([status])
+  @@index([type])
+  @@map("customers")
+}
+
+model CustomerContact {
+  id         Int             @id @default(autoincrement())
+  customerId Int             @map("customer_id")
+  type       ContactType
+  priority   ContactPriority @default(PRIMARY)
+  fullName   String          @map("full_name")
+  email      String?
+  mobileNo   String?         @map("mobile_no") @db.VarChar(20)
+  phoneNo    String?         @map("phone_no") @db.VarChar(20)
+  ext        String?         @db.VarChar(10)
+  faxNo      String?         @map("fax_no") @db.VarChar(20)
+  createdAt  DateTime        @default(now()) @map("created_at")
+  updatedAt  DateTime        @updatedAt @map("updated_at")
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([customerId, type, priority])
+  @@map("customer_contacts")
+}
