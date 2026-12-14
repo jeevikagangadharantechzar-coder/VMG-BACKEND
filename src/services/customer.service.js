@@ -1,12 +1,12 @@
 // Customer onboarding: self-registration (customer app), admin review/approval (web), profile.
 import { prisma, Customer, User, Role } from "../models/index.model.js";
 import { ApiError, hashPassword, getPagination, buildMeta, getSort } from "../utils/index.js";
-import { sendMail, customerRegisteredEmail, customerApprovedEmail, customerRejectedEmail, customerChangesRequestedEmail } from "../utils/mailer.js";
+import { sendMail, customerRegisteredEmail, customerApprovedEmail, customerRejectedEmail } from "../utils/mailer.js";
 import { removeUpload } from "../middlewares/upload.middleware.js";
 import { ROLE_SLUGS, CUSTOMER_STATUS, CUSTOMER_TYPES, CONTACT_TYPES } from "../constants/index.js";
 import * as settingService from "./setting.service.js";
 
-const { PENDING_APPROVAL, CHANGES_REQUESTED, ACTIVE, REJECTED, INACTIVE } = CUSTOMER_STATUS;
+const { PENDING_APPROVAL, ACTIVE, REJECTED, INACTIVE } = CUSTOMER_STATUS;
 const notDeleted = { deletedAt: null };
 
 const include = {
@@ -33,25 +33,6 @@ const formatContacts = (contacts = []) =>
     })
   );
 
-const filled = (...v) => v.every((x) => x !== null && x !== undefined && x !== "");
-const primaryOf = (contacts = [], type) => contacts.find((x) => x.type === type && x.priority === "PRIMARY");
-
-/** "Complete" badges on the admin review page: every required field of the section is filled. */
-const completeness = (c) => {
-  const isCompany = c.type === CUSTOMER_TYPES.COMPANY;
-  const address = filled(c.addressLine1, c.country, c.state, c.city, c.postalCode, c.primaryPhone);
-  if (!isCompany) return { personal: filled(c.fullName, c.icPassportNo, c.primaryPhone), address };
-  return {
-    company: filled(c.businessName, c.companyRegistration),
-    address,
-    billing: filled(c.currency, c.creditTermsDays, c.invoiceFrequency, c.billingCycle, c.tinNumber, c.einvoiceIdType, c.einvoiceIdValue),
-    contacts: CONTACT_TYPES.every((t) => primaryOf(c.contacts, t)),
-  };
-};
-
-/** CUSTOMER_APP = self-registered in the app, ADMIN = keyed in by VMG staff. */
-const sourceOf = (c) => (c.createdBy ? "ADMIN" : "CUSTOMER_APP");
-
 /** DB row -> response grouped like the app screens. */
 const format = (c) => {
   const login = c.users?.[0] ?? null;
@@ -62,7 +43,6 @@ const format = (c) => {
     type: c.type,
     status: c.status,
     displayName: displayName(c),
-    source: sourceOf(c),
     profilePicture: c.profilePicture,
     company: isCompany
       ? {
@@ -118,12 +98,7 @@ const format = (c) => {
       approvedBy: c.approvedBy,
       rejectedAt: c.rejectedAt,
       rejectionReason: c.rejectionReason,
-      changesRequestedAt: c.changesRequestedAt,
-      changesNote: c.changesNote,
     },
-    completeness: completeness(c),
-    // Tab counts on the customer page. Filled in when the trips / invoices / tickets modules are built.
-    stats: { trips: 0, invoices: 0, tickets: 0, outstanding: 0 },
     login,
     createdAt: c.createdAt,
     updatedAt: c.updatedAt,
@@ -138,17 +113,12 @@ const formatListItem = (c) => ({
   status: c.status,
   displayName: displayName(c),
   branchName: c.branchName,
-  customerCategory: c.customerCategory,
-  source: sourceOf(c),
   profilePicture: c.profilePicture,
   city: c.city,
   state: c.state,
   zone: c.zone,
   primaryPhone: c.primaryPhone,
   billingCycle: c.billingCycle,
-  creditTermsDays: c.creditTermsDays,
-  operationContact: primaryOf(c.contacts, "OPERATION")?.fullName ?? (c.type === CUSTOMER_TYPES.INDIVIDUAL ? c.fullName : null),
-  outstanding: 0, // filled in when the invoices module is built
   email: c.users?.[0]?.email ?? null,
   submittedAt: c.submittedAt,
   approvedAt: c.approvedAt,
@@ -160,7 +130,7 @@ const toColumns = (input, type) => {
   const d = {};
   const copy = (src, keys) => keys.forEach((k) => src?.[k] !== undefined && (d[k] = src[k]));
 
-  copy(input.company, ["businessName", "branchName", "natureOfBusiness", "companyRegistration", "website", "customerCategory"]);
+  copy(input.company, ["businessName", "branchName", "natureOfBusiness", "companyRegistration", "website"]);
   copy(input.address, ["addressLine1", "addressLine2", "country", "zone", "state", "city", "postalCode"]);
   copy(input.phone, ["primaryPhone", "secondaryPhone", "fax"]);
   copy(input.billing, [
@@ -242,7 +212,7 @@ const checkOptions = async (d) => {
   check("country", "address", o.countries);
   check("state", "address", o.states);
   check("zone", "address", o.zones);
-  check("customerCategory", "company", o.customerCategories);
+  check("customerCategory", "vmg", o.customerCategories);
   if (errors.length) throw ApiError.badRequest("Validation failed", errors);
 
   if (d.state && !d.zone) d.zone = o.states.find((s) => s.name === d.state)?.zone ?? null;
@@ -266,33 +236,17 @@ const customerRoleId = async () => {
   return role.id;
 };
 
-/**
- * Next Customer ID, e.g. CID00051 (prefix and length come from settings).
- * The highest number is found numerically, not by sorting the code as text: text order breaks when
- * code_digits changes (CID00051 > CID000052) or the number outgrows the padding (CID99999 > CID100000),
- * which would hand out the same code forever. Only codes that are prefix + digits count, so prefix
- * "CI" ignores "CID00051". Deleted customers are included so their codes are never reused.
- */
+/** Next Customer ID, e.g. CID00051 (prefix and length come from settings). */
 const nextCustomerCode = async (tx) => {
-  const prefix = String(await settingService.get("customer.code_prefix", "CID"));
-  const digits = Number(await settingService.get("customer.code_digits", 5));
-  const like = `${prefix.replace(/[\\%_]/g, "\\$&")}%`;
-  const start = prefix.length + 1;
-  const [row] = await tx.$queryRaw`
-    SELECT MAX(CAST(SUBSTRING(customer_code, ${start}) AS UNSIGNED)) AS maxNo
-    FROM customers
-    WHERE customer_code LIKE ${like} AND SUBSTRING(customer_code, ${start}) REGEXP '^[0-9]+$'`;
-  const n = Number(row?.maxNo ?? 0) + 1;
+  const prefix = await settingService.get("customer.code_prefix", "CID");
+  const digits = await settingService.get("customer.code_digits", 5);
+  const last = await tx.customer.findFirst({
+    where: { customerCode: { startsWith: prefix } },
+    orderBy: { customerCode: "desc" },
+    select: { customerCode: true },
+  });
+  const n = last ? parseInt(last.customerCode.slice(prefix.length), 10) + 1 : 1;
   return `${prefix}${String(n).padStart(digits, "0")}`;
-};
-
-/**
- * Moves a customer from one status to another only if it is still in `from` (checked in the same
- * UPDATE), so two admins acting at once cannot both succeed, e.g. one approving while another rejects.
- */
-const transition = async (db, id, from, data) => {
-  const { count } = await db.customer.updateMany({ where: { id, status: from, ...notDeleted }, data });
-  if (!count) throw ApiError.conflict("Customer status was changed by someone else. Refresh and try again");
 };
 
 /** Runs fn, retrying if two approvals grabbed the same Customer ID at the same moment. */
@@ -370,7 +324,6 @@ const LOCKED_WHEN_ACTIVE = ["company", "personal", "billing"];
 const updateMine = async (customerId, input) => {
   const c = await findOrFail(customerId);
   if (c.status === INACTIVE) throw ApiError.forbidden("Customer account is inactive");
-  if (c.status === REJECTED) throw ApiError.forbidden("This registration was rejected. Contact VMG for help");
   if (c.status === ACTIVE) {
     const locked = LOCKED_WHEN_ACTIVE.filter((g) => input[g] !== undefined);
     if (locked.length) {
@@ -380,12 +333,11 @@ const updateMine = async (customerId, input) => {
   return applyUpdate(c, input);
 };
 
-/** After "Request changes" the customer fixes their details and sends them for review again. */
+/** Rejected customer fixes their details and sends them for review again. */
 const resubmit = async (customerId) => {
   const c = await findOrFail(customerId);
-  if (c.status === REJECTED) throw ApiError.badRequest("This registration was rejected. Contact VMG for help");
-  if (c.status !== CHANGES_REQUESTED) throw ApiError.badRequest("Only a registration with requested changes can be resubmitted");
-  await transition(prisma, c.id, CHANGES_REQUESTED, { status: PENDING_APPROVAL, submittedAt: new Date() });
+  if (c.status !== REJECTED) throw ApiError.badRequest("Only a rejected registration can be resubmitted");
+  await Customer.update({ where: { id: c.id }, data: { status: PENDING_APPROVAL, submittedAt: new Date() } });
   return getMine(c.id);
 };
 
@@ -405,8 +357,9 @@ const setProfilePicture = async (customerId, pictureUrl) => {
 const list = async (query = {}) => {
   const { page, limit, skip } = getPagination(query);
   const s = query.search;
-  const base = {
+  const where = {
     ...notDeleted,
+    ...(query.status && { status: query.status }),
     ...(query.type && { type: query.type }),
     ...(query.zone && { zone: query.zone }),
     ...(query.state && { state: query.state }),
@@ -423,36 +376,22 @@ const list = async (query = {}) => {
       ],
     }),
   };
-  const where = { ...base, ...(query.status && { status: query.status }) };
-  const [items, total, byStatus] = await prisma.$transaction([
+  const [items, total] = await prisma.$transaction([
     Customer.findMany({
       where,
-      include: { users: include.users, contacts: { where: { type: "OPERATION", priority: "PRIMARY" } } },
+      include: { users: include.users },
       skip,
       take: limit,
       orderBy: getSort(query, ["customerCode", "businessName", "fullName", "submittedAt", "approvedAt", "createdAt"]),
     }),
     Customer.count({ where }),
-    Customer.groupBy({ by: ["status"], where: base, _count: { _all: true } }),
   ]);
-  // Tab badges (Active 38 · Pending approval 1 · Inactive 4), same search/filters, every status.
-  const counts = Object.fromEntries(Object.values(CUSTOMER_STATUS).map((st) => [st, 0]));
-  byStatus.forEach((r) => (counts[r.status] = r._count._all));
-  counts.ALL = Object.values(counts).reduce((a, b) => a + b, 0);
-  return { items: items.map(formatListItem), meta: { ...buildMeta(total, page, limit), counts } };
+  return { items: items.map(formatListItem), meta: buildMeta(total, page, limit) };
 };
 
-const getById = async (id) => {
-  const c = format(await findOrFail(id));
-  // "Customer ID - Auto-generated on approval": preview of the code approval will assign.
-  c.vmg.nextCustomerCode = c.customerCode ? null : await nextCustomerCode(prisma);
-  return c;
-};
+const getById = async (id) => format(await findOrFail(id));
 
-/**
- * Admin keys in a customer (Web > Add customer). Starts as PENDING_APPROVAL like an app registration:
- * the Customer ID is assigned only when it is approved (POST /customers/:id/approve). Login is optional.
- */
+/** Admin keys in a customer directly (Administration step 1). Approved immediately. Login is optional. */
 const create = async (input, actor, pictureUrl) => {
   if (Boolean(input.email) !== Boolean(input.password)) {
     throw ApiError.badRequest("Send both email and password to create a login, or neither");
@@ -465,34 +404,40 @@ const create = async (input, actor, pictureUrl) => {
   await checkOptions(data);
   const roleId = input.email ? await customerRoleId() : null;
 
-  const id = await prisma.$transaction(async (tx) => {
-    const c = await tx.customer.create({
-      data: {
-        ...data,
-        type: input.customerType,
-        status: PENDING_APPROVAL,
-        profilePicture: pictureUrl ?? null,
-        submittedAt: new Date(),
-        createdBy: actor.id,
-        contacts: { create: toContactRows(input.contacts) },
-      },
-    });
-    if (input.email) {
-      await tx.user.create({
+  const id = await withCodeRetry(() =>
+    prisma.$transaction(async (tx) => {
+      const now = new Date();
+      const c = await tx.customer.create({
         data: {
-          name: displayName(c),
-          email: input.email,
-          phone: c.primaryPhone,
-          password: await hashPassword(input.password),
-          avatar: pictureUrl ?? null,
-          roleId,
-          customerId: c.id,
+          ...(await withVmgDefaults(data)),
+          type: input.customerType,
+          status: ACTIVE,
+          customerCode: await nextCustomerCode(tx),
+          profilePicture: pictureUrl ?? null,
+          submittedAt: now,
+          approvedAt: now,
+          approvedBy: actor.id,
           createdBy: actor.id,
+          contacts: { create: toContactRows(input.contacts) },
         },
       });
-    }
-    return c.id;
-  });
+      if (input.email) {
+        await tx.user.create({
+          data: {
+            name: displayName(c),
+            email: input.email,
+            phone: c.primaryPhone,
+            password: await hashPassword(input.password),
+            avatar: pictureUrl ?? null,
+            roleId,
+            customerId: c.id,
+            createdBy: actor.id,
+          },
+        });
+      }
+      return c.id;
+    })
+  );
   return getById(id);
 };
 
@@ -542,7 +487,7 @@ const withVmgDefaults = async (d) => ({
 });
 
 /** Approve: assigns the Customer ID, saves the "Set by VMG" fields, emails the customer. */
-const approve = async (id, { status = ACTIVE, ...vmgInput }, actor) => {
+const approve = async (id, vmgInput, actor) => {
   const c = await findOrFail(id);
   if (c.status !== PENDING_APPROVAL) throw ApiError.badRequest(`Only pending customers can be approved (current: ${c.status})`);
 
@@ -556,19 +501,20 @@ const approve = async (id, { status = ACTIVE, ...vmgInput }, actor) => {
 
   await withCodeRetry(() =>
     prisma.$transaction(async (tx) => {
-      await transition(tx, id, PENDING_APPROVAL, {
-        ...vmgData,
-        ...defaults,
-        status,
-        customerCode: c.customerCode ?? (await nextCustomerCode(tx)),
-        approvedAt: new Date(),
-        approvedBy: actor.id,
-        rejectedAt: null,
-        rejectionReason: null,
-        changesRequestedAt: null,
-        changesNote: null,
+      await tx.customer.update({
+        where: { id },
+        data: {
+          ...vmgData,
+          ...defaults,
+          status: ACTIVE,
+          customerCode: c.customerCode ?? (await nextCustomerCode(tx)),
+          approvedAt: new Date(),
+          approvedBy: actor.id,
+          rejectedAt: null,
+          rejectionReason: null,
+        },
       });
-      await tx.user.updateMany({ where: { customerId: id, ...notDeleted }, data: { status } });
+      await tx.user.updateMany({ where: { customerId: id, ...notDeleted }, data: { status: "ACTIVE" } });
     })
   );
 
@@ -580,20 +526,10 @@ const approve = async (id, { status = ACTIVE, ...vmgInput }, actor) => {
 const reject = async (id, reason) => {
   const c = await findOrFail(id);
   if (c.status !== PENDING_APPROVAL) throw ApiError.badRequest(`Only pending customers can be rejected (current: ${c.status})`);
-  await transition(prisma, id, PENDING_APPROVAL, { status: REJECTED, rejectedAt: new Date(), rejectionReason: reason });
+  await Customer.update({ where: { id }, data: { status: REJECTED, rejectedAt: new Date(), rejectionReason: reason } });
   const rejected = await findOrFail(id);
   await notify(rejected, customerRejectedEmail, { reason });
   return format(rejected);
-};
-
-/** "Request changes": customer is asked to correct details and resubmit (not a final rejection). */
-const requestChanges = async (id, note) => {
-  const c = await findOrFail(id);
-  if (c.status !== PENDING_APPROVAL) throw ApiError.badRequest(`Only pending customers can be sent back (current: ${c.status})`);
-  await transition(prisma, id, PENDING_APPROVAL, { status: CHANGES_REQUESTED, changesRequestedAt: new Date(), changesNote: note });
-  const updated = await findOrFail(id);
-  await notify(updated, customerChangesRequestedEmail, { note });
-  return format(updated);
 };
 
 /** Activate / deactivate an approved customer. Their logins follow (INACTIVE users cannot sign in). */
@@ -632,19 +568,16 @@ const summaryFor = (c) =>
     displayName: displayName(c),
     billingCycle: c.billingCycle,
     rejectionReason: c.rejectionReason,
-    changesNote: c.changesNote,
-    canResubmit: c.status === CHANGES_REQUESTED,
     canBook: c.status === ACTIVE,
     // Home timeline: Registration submitted -> VMG review -> Approved · Customer ID assigned
     submittedAt: c.submittedAt,
     approvedAt: c.approvedAt,
     rejectedAt: c.rejectedAt,
-    changesRequestedAt: c.changesRequestedAt,
   };
 
 export {
   registrationOptions, checkEmail, register,
   getMine, updateMine, resubmit, setProfilePicture,
-  list, getById, create, update, approve, requestChanges, reject, updateStatus, remove,
+  list, getById, create, update, approve, reject, updateStatus, remove,
   summaryFor,
 };

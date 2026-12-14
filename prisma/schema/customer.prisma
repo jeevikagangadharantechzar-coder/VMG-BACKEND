@@ -8,8 +8,7 @@ enum CustomerType {
 enum CustomerStatus {
   PENDING_APPROVAL // registered from the app, waiting for VMG review
   ACTIVE           // approved, Customer ID assigned
-  CHANGES_REQUESTED // VMG asked for corrections; customer edits and resubmits
-  REJECTED         // rejected by VMG with a reason (final)
+  REJECTED         // rejected by VMG with a reason; customer can fix and resubmit
   INACTIVE         // deactivated by VMG
 }
 
@@ -89,8 +88,6 @@ model Customer {
   approvedBy      Int?      @map("approved_by")
   rejectedAt      DateTime? @map("rejected_at")
   rejectionReason String?   @map("rejection_reason") @db.VarChar(500)
-  changesRequestedAt DateTime? @map("changes_requested_at")
-  changesNote        String?   @map("changes_note") @db.VarChar(1000)
 
   createdBy Int?      @map("created_by") // admin who created it (null = self-registered)
   createdAt DateTime  @default(now()) @map("created_at")

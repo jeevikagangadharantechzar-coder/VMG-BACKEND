@@ -34,7 +34,7 @@ const list = async (req, res) => {
 const getById = async (req, res) => success(res, await customerService.getById(req.params.id));
 
 const create = async (req, res) =>
-  created(res, await customerService.create(req.body, req.user, req.file?.url), "Customer created. Pending approval");
+  created(res, await customerService.create(req.body, req.user, req.file?.url), "Customer created");
 
 const update = async (req, res) => success(res, await customerService.update(req.params.id, req.body), "Customer updated");
 
@@ -43,9 +43,6 @@ const setProfilePicture = async (req, res) =>
 
 const approve = async (req, res) =>
   success(res, await customerService.approve(req.params.id, req.body, req.user), "Customer approved");
-
-const requestChanges = async (req, res) =>
-  success(res, await customerService.requestChanges(req.params.id, req.body.note), "Changes requested from customer");
 
 const reject = async (req, res) =>
   success(res, await customerService.reject(req.params.id, req.body.reason), "Customer rejected");
@@ -60,5 +57,5 @@ const remove = async (req, res) => {
 
 export {
   registrationOptions, checkEmail, register, getMine, updateMine, resubmit, setMyProfilePicture,
-  list, getById, create, update, setProfilePicture, approve, requestChanges, reject, updateStatus, remove,
+  list, getById, create, update, setProfilePicture, approve, reject, updateStatus, remove,
 };

@@ -5,7 +5,6 @@ const CUSTOMER_TYPES = Object.freeze({ COMPANY: "COMPANY", INDIVIDUAL: "INDIVIDU
 const CUSTOMER_STATUS = Object.freeze({
   PENDING_APPROVAL: "PENDING_APPROVAL",
   ACTIVE: "ACTIVE",
-  CHANGES_REQUESTED: "CHANGES_REQUESTED",
   REJECTED: "REJECTED",
   INACTIVE: "INACTIVE",
 });
@@ -52,7 +51,7 @@ const CUSTOMER_SETTINGS = [
   opt("countries", ["MALAYSIA"], "Countries"),
   opt("zones", ["NORTH", "CENTRAL", "SOUTH", "EAST COAST", "EAST MALAYSIA"], "Zones"),
   opt("states", MALAYSIA_STATES, "States (with zone)"),
-  opt("categories", ["QUOTED", "NON-QUOTED", "CONTRACT"], "Customer type / category (requested by customer, confirmed by VMG)"),
+  opt("categories", ["QUOTED", "CONTRACT"], "Customer category (set by VMG)"),
   { key: "customer.code_prefix", value: "CID", type: "STRING", group: "customer", label: "Customer ID prefix" },
   { key: "customer.code_digits", value: "5", type: "NUMBER", group: "customer", label: "Customer ID number length" },
   { key: "customer.default_pod_local_hours", value: "24", type: "NUMBER", group: "customer", label: "Default POD local (hrs)" },
