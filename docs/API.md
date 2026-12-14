@@ -31,7 +31,7 @@ Drivers and customers call the same endpoints. After login, read `data.user.role
 | Create account: submit | `POST /customers/register` | – |
 | Customer home (pending banner) | `data.user.customer` from login or `/auth/me` | ✓ |
 | Customer profile / submitted details | `GET /customers/me`, `PUT /customers/me` | ✓ customer |
-| Resubmit after rejection | `POST /customers/me/resubmit` | ✓ customer |
+| Resubmit after "Request changes" | `POST /customers/me/resubmit` | ✓ customer |
 | Profile picture | `PUT /customers/me/profile-picture` (file or base64) | ✓ customer |
 
 Trip, booking, POD and ticket APIs for the mobile app are not built yet.
@@ -42,7 +42,9 @@ Includes the login, profile and password APIs above, plus the APIs below. Access
 | Screen | API |
 |---|---|
 | Users (drivers, staff) | `/users` |
-| Customers, Customer Detail, Customer Approval | `/customers` (see Customers below) |
+| Customers list (tabs Active / Pending approval / Inactive) | `GET /customers?status=` → `meta.counts` for tab badges |
+| Customer Detail (Profile tab) | `GET /customers/:id`, `PUT /customers/:id`, `PUT /customers/:id/profile-picture` |
+| Customer Approval (Reject / Request changes / Approve) | `POST /customers/:id/reject`, `/request-changes`, `/approve` |
 | Roles and permission matrix | `/roles`, `/roles/:id/permissions`, `/permissions?grouped=true` |
 | Settings | `/settings` |
 
@@ -127,16 +129,19 @@ Fields follow the Figma screens *Customer App › 01 Onboarding & registration* 
 ### Lifecycle
 ```
 Register (app) ──► PENDING_APPROVAL ──approve──► ACTIVE (Customer ID e.g. CID00051 assigned + emailed)
-                        │                          │  ▲
-                      reject                deactivate │ activate
-                        ▼                          ▼  │
-                    REJECTED ──resubmit──►      INACTIVE (cannot sign in)
-                 (sees reason)   (back to PENDING_APPROVAL)
+                     │       │   ▲                 │  ▲
+                reject  request  resubmit     deactivate │ activate
+                     │   changes │                 ▼  │
+                     ▼       ▼   │              INACTIVE (cannot sign in)
+                REJECTED   CHANGES_REQUESTED
+               (final, sees    (sees the note, edits details, resubmits)
+                the reason)
 ```
-- A pending or rejected customer **can sign in**. `data.user.customer` in login and `/auth/me` drives the app home:
-  `{ id, customerCode, type, status, displayName, rejectionReason, canBook }`. `canBook` is `true` only when ACTIVE.
+- A pending, changes-requested or rejected customer **can sign in**. `data.user.customer` in login and `/auth/me` drives the app home:
+  `{ id, customerCode, type, status, displayName, billingCycle, rejectionReason, changesNote, canResubmit, canBook, submittedAt, approvedAt, rejectedAt, changesRequestedAt }`.
+  `canBook` is `true` only when ACTIVE; `canResubmit` only when CHANGES_REQUESTED. A REJECTED customer cannot edit or resubmit.
 - After approval the customer can still edit `address`, `phone` and `contacts`. `company`, `personal` and `billing` are locked (403).
-- An admin-created customer (`POST /customers`) is ACTIVE straight away.
+- A customer added by an admin (`POST /customers`) also starts as PENDING_APPROVAL. The Customer ID is assigned on approve.
 
 ### Public (customer app, before login)
 | Method | Path | Body / query |
@@ -152,7 +157,8 @@ Register (app) ──► PENDING_APPROVAL ──approve──► ACTIVE (Custome
   "email": "idris@vmgtransport.com.my",
   "password": "Chuan@1234",
   "company": { "businessName": "CHUAN SIN SDN BHD", "branchName": "TAIPING", "natureOfBusiness": "BOTTLED WATER SUPPLIER",
-               "companyRegistration": "197701001996", "website": "https://www.spritzer.com.my" },
+               "companyRegistration": "197701001996", "website": "https://www.spritzer.com.my",
+               "customerCategory": "QUOTED" },
   "address": { "addressLine1": "LOT 898, JALAN RESERVOIR", "addressLine2": "OFF JALAN AIR KUNING", "country": "MALAYSIA",
                "zone": "NORTH", "state": "PERAK", "city": "TAIPING", "postalCode": "34000" },
   "phone":   { "primaryPhone": "6058012663", "secondaryPhone": "", "fax": "" },
@@ -183,20 +189,31 @@ Rules:
 - Empty strings (`""`) mean "not filled". A secondary contact with every field empty is ignored.
 - Dropdown values must be one of the options from `registration-options`; otherwise 400 lists the allowed values.
 - `zone` is filled from the state when not sent.
+- `company.customerCategory` is the customer type the customer **requests** (`QUOTED`, `NON-QUOTED`, `CONTRACT`; optional). VMG confirms or changes it on approval.
 - Individuals are always pay per trip (`billingCycle: SINGLE`), and their IC/passport becomes the e-invoice ID (`NRIC` or `PASSPORT`).
 
 **Response.** The same shape is returned by register, `GET /customers/me` and `GET /customers/:id`:
 ```json
 { "id": 12, "customerCode": null, "type": "COMPANY", "status": "PENDING_APPROVAL", "displayName": "CHUAN SIN SDN BHD",
+  "source": "CUSTOMER_APP",
   "profilePicture": "/uploads/customers/1797....png",
   "company": { }, "personal": null, "address": { }, "phone": { }, "billing": { },
   "contacts": { "operation": { "primary": { }, "secondary": null }, "finance": { }, "pod": { } },
   "vmg": { "customerCategory": null, "isVendor": false, "invoicePrefix": null, "salesCommission": null, "fixedCommissionFee": null,
            "podLocalHours": null, "podOutstationHours": null, "podMailDetails": null,
-           "sendPodAsLink": false, "sendInvoiceAsLink": false, "sendCustomBondInPlanMail": false },
-  "approval": { "submittedAt": "...", "approvedAt": null, "approvedBy": null, "rejectedAt": null, "rejectionReason": null },
+           "sendPodAsLink": false, "sendInvoiceAsLink": false, "sendCustomBondInPlanMail": false,
+           "nextCustomerCode": "CID00044" },
+  "approval": { "submittedAt": "...", "approvedAt": null, "approvedBy": null, "rejectedAt": null, "rejectionReason": null,
+                "changesRequestedAt": null, "changesNote": null },
+  "completeness": { "company": true, "address": true, "billing": true, "contacts": true },
+  "stats": { "trips": 0, "invoices": 0, "tickets": 0, "outstanding": 0 },
   "login": { "id": 40, "email": "idris@vmgtransport.com.my", "status": "ACTIVE", "lastLoginAt": null } }
 ```
+- `source`: `CUSTOMER_APP` (registered via customer app) or `ADMIN` (added by admin).
+- `vmg.nextCustomerCode`: only in `GET /customers/:id` before approval. It is a preview of the Customer ID for the "Auto-generated on approval" field; the real ID is assigned when approving.
+- `completeness`: the "Complete" badges on the approval page (individuals: `personal`, `address`).
+- `stats`: tab counts (Trips, Invoices, Tickets) and outstanding amount. Always 0 until the trips, invoices and tickets modules are built.
+
 Pictures are served from the backend host, e.g. `http://localhost:5000/uploads/customers/<file>`.
 
 ### Customer app (logged-in customer)
@@ -205,22 +222,38 @@ Pictures are served from the backend host, e.g. `http://localhost:5000/uploads/c
 | GET | `/customers/me` | – |
 | PUT | `/customers/me` | Any of `company, personal, address, phone, billing, contacts` (partial). A contacts group that is sent replaces the old one |
 | PUT | `/customers/me/profile-picture` | `{ "profilePicture": "data:image/jpeg;base64,..." }` or multipart file field `profilePicture` |
-| POST | `/customers/me/resubmit` | – (only when REJECTED) |
+| POST | `/customers/me/resubmit` | – (only when CHANGES_REQUESTED) |
 
 ### Admin web
 | Method | Path | Permission | Body / query |
 |---|---|---|---|
-| GET | `/customers` | customers.view | `?status=PENDING_APPROVAL\|ACTIVE\|REJECTED\|INACTIVE&type=COMPANY\|INDIVIDUAL&zone=&state=&search=` |
+| GET | `/customers` | customers.view | `?status=ACTIVE\|PENDING_APPROVAL\|INACTIVE\|CHANGES_REQUESTED\|REJECTED&type=COMPANY\|INDIVIDUAL&zone=&state=&search=&page=&limit=` |
 | GET | `/customers/:id` | customers.view | |
-| POST | `/customers` | customers.create | Registration payload + optional `vmg`. `email` + `password` are optional (they create the login). ACTIVE immediately |
+| POST | `/customers` | customers.create | Registration payload + optional `vmg`. `email` + `password` are optional (they create the login). Starts PENDING_APPROVAL; approve to assign the Customer ID |
 | PUT | `/customers/:id` | customers.update | Any group, including `vmg` |
 | PUT | `/customers/:id/profile-picture` | customers.update | base64 JSON or multipart file `profilePicture` (same as above) |
-| POST | `/customers/:id/approve` | customers.approve | "Set by VMG" fields, all optional: `customerCategory, isVendor, invoicePrefix, salesCommission, fixedCommissionFee, podLocalHours, podOutstationHours, podMailDetails, sendPodAsLink, sendInvoiceAsLink, sendCustomBondInPlanMail` |
-| POST | `/customers/:id/reject` | customers.approve | `{ "reason": "..." }` |
+| POST | `/customers/:id/approve` | customers.approve | "Set by VMG" panel, all optional: `status` (`ACTIVE` default \| `INACTIVE`), `customerCategory, isVendor, invoicePrefix, salesCommission, fixedCommissionFee, podLocalHours, podOutstationHours, podMailDetails, sendPodAsLink, sendInvoiceAsLink, sendCustomBondInPlanMail` |
+| POST | `/customers/:id/request-changes` | customers.approve | `{ "note": "IC number does not match the name" }`. The customer edits and resubmits |
+| POST | `/customers/:id/reject` | customers.approve | `{ "reason": "..." }`. Final: the customer cannot resubmit |
 | PATCH | `/customers/:id/status` | customers.update | `{ "status": "ACTIVE" \| "INACTIVE" }`. The customer's logins follow |
 | DELETE | `/customers/:id` | customers.delete | Soft delete; logins removed and emails freed |
 
+**List response** (Customers page). One row per customer, with the tab badges in `meta.counts`:
+```json
+{ "data": [ { "id": 7, "displayName": "CHUAN SIN SDN BHD", "customerCode": "CID00007", "branchName": "TAIPING",
+              "customerCategory": "NON-QUOTED", "billingCycle": "MONTHLY", "creditTermsDays": 60,
+              "operationContact": "Catherine", "outstanding": 0, "status": "ACTIVE", "source": "CUSTOMER_APP", "..." : "" } ],
+  "meta": { "total": 38, "page": 1, "limit": 10, "totalPages": 4,
+            "counts": { "ACTIVE": 38, "PENDING_APPROVAL": 1, "INACTIVE": 4, "CHANGES_REQUESTED": 0, "REJECTED": 0, "ALL": 43 } } }
+```
+`meta.counts` uses the same search and filters as the list, but covers every status. `counts.PENDING_APPROVAL` is also the sidebar badge.
+
 Dropdown lists, the Customer ID format (`customer.code_prefix`, `customer.code_digits`) and the default POD hours are settings in group `customer`, editable via `/settings`.
+Changing `customer.code_digits` only changes the padding of new IDs; numbering continues from the highest existing number (e.g. `CID00051` → `CID000052`).
+
+**Status errors** for approve, request-changes, reject and resubmit:
+- `400`: the customer is not in the required status (approve / request-changes / reject need `PENDING_APPROVAL`, resubmit needs `CHANGES_REQUESTED`).
+- `409` `"Customer status was changed by someone else. Refresh and try again"`: another request changed the status at the same moment (e.g. two admins approving and rejecting together). Nothing was changed; reload the customer and show its current status.
 
 ## Setup
 

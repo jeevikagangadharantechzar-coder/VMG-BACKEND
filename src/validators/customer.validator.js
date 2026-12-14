@@ -29,6 +29,7 @@ const company = z.object({
   natureOfBusiness: opt(text(191)),
   companyRegistration: text(50),
   website: opt(z.string().trim().max(255)),
+  customerCategory: opt(upper(30)), // "Customer type (requested)": QUOTED / NON-QUOTED, confirmed by VMG on approval
 });
 
 const personal = z.object({
@@ -140,17 +141,19 @@ const update = {
 /* ---------- Admin actions ---------- */
 const list = {
   query: listQuery.extend({
-    status: z.enum(["PENDING_APPROVAL", "ACTIVE", "REJECTED", "INACTIVE"]).optional(),
+    status: z.enum(["PENDING_APPROVAL", "CHANGES_REQUESTED", "ACTIVE", "REJECTED", "INACTIVE"]).optional(),
     type: z.enum(["COMPANY", "INDIVIDUAL"]).optional(),
     zone: z.string().trim().toUpperCase().optional(),
     state: z.string().trim().toUpperCase().optional(),
   }),
 };
 const getById = { params: idParam };
-const approve = { params: idParam, body: vmg.partial().default({}) };
+// Status dropdown on the approval page: approve as ACTIVE (default) or approve but keep INACTIVE.
+const approve = { params: idParam, body: vmg.partial().extend({ status: z.enum(["ACTIVE", "INACTIVE"]).optional() }).default({}) };
+const requestChanges = { params: idParam, body: z.object({ note: z.string().trim().min(3).max(1000) }) };
 const reject = { params: idParam, body: z.object({ reason: z.string().trim().min(3).max(500) }) };
 const updateStatus = { params: idParam, body: z.object({ status: z.enum(["ACTIVE", "INACTIVE"]) }) };
 const remove = getById;
 const profilePicture = getById;
 
-export { register, checkEmail, adminCreate, updateMe, update, list, getById, approve, reject, updateStatus, remove, profilePicture };
+export { register, checkEmail, adminCreate, updateMe, update, list, getById, approve, requestChanges, reject, updateStatus, remove, profilePicture };

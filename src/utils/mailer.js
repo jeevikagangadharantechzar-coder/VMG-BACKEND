@@ -81,16 +81,28 @@ const customerApprovedEmail = ({ company, name, customerCode }) =>
     highlight: { label: "Your Customer ID", value: customerCode },
   });
 
-const customerRejectedEmail = ({ company, name, reason }) =>
+const customerChangesRequestedEmail = ({ company, name, note }) =>
   basicEmail({
     company,
     name,
     subject: "Registration needs changes",
     paragraphs: [
-      "We could not approve your registration yet.",
-      `Reason: ${reason}`,
-      "Please sign in to the app, update your details and submit again. Contact us if you have questions.",
+      "We reviewed your registration and need a few corrections before we can approve it.",
+      `What to change: ${note}`,
+      "Please sign in to the app, update your details and submit again.",
     ],
   });
 
-export { sendMail, isMailConfigured, passwordResetEmail, customerRegisteredEmail, customerApprovedEmail, customerRejectedEmail };
+const customerRejectedEmail = ({ company, name, reason }) =>
+  basicEmail({
+    company,
+    name,
+    subject: "Registration not approved",
+    paragraphs: [
+      "We are unable to approve your registration.",
+      `Reason: ${reason}`,
+      "Contact us if you have questions.",
+    ],
+  });
+
+export { sendMail, isMailConfigured, passwordResetEmail, customerRegisteredEmail, customerApprovedEmail, customerChangesRequestedEmail, customerRejectedEmail };

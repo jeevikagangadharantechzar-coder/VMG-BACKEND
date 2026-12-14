@@ -30,6 +30,7 @@ router.get("/:id", authorize("customers.view"), validate(v.getById), c.getById);
 router.put("/:id", authorize("customers.update"), validate(v.update), c.update);
 router.put("/:id/profile-picture", authorize("customers.update"), validate(v.profilePicture), ...picture, c.setProfilePicture);
 router.post("/:id/approve", authorize("customers.approve"), validate(v.approve), c.approve);
+router.post("/:id/request-changes", authorize("customers.approve"), validate(v.requestChanges), c.requestChanges);
 router.post("/:id/reject", authorize("customers.approve"), validate(v.reject), c.reject);
 router.patch("/:id/status", authorize("customers.update"), validate(v.updateStatus), c.updateStatus);
 router.delete("/:id", authorize("customers.delete"), validate(v.remove), c.remove);
