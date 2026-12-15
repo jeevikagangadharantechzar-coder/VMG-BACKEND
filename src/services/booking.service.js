@@ -228,15 +228,34 @@ const routesCreate = (routes) => ({
 
 /* ====================== Booking ID ====================== */
 
+// How many of the latest bookings with the prefix are checked for the highest number.
+const CODE_LOOKBACK = 50;
+
+/** Highest number among codes like "<prefix>00042" (other codes are ignored); 0 when none. */
+const highestCodeNumber = (codes, prefix) =>
+  codes.reduce((max, code) => {
+    const rest = code.slice(prefix.length);
+    return /^\d+$/.test(rest) ? Math.max(max, Number(rest)) : max;
+  }, 0);
+
+/**
+ * Next booking ID, e.g. "TRP-00043".
+ *
+ * Codes are not compared as text: after the "Booking ID number length"
+ * setting grows, "TRP-99999" sorts after "TRP-100000" and the same number
+ * would be handed out again. Numbers only ever go up, so the highest one is
+ * among the most recently created bookings with this prefix (by id).
+ */
 const nextBookingCode = async (tx) => {
   const prefix = await settingService.get("booking.code_prefix", "TRP-");
   const digits = await settingService.get("booking.code_digits", 5);
-  const last = await tx.booking.findFirst({
+  const recent = await tx.booking.findMany({
     where: { bookingCode: { startsWith: prefix } },
-    orderBy: { bookingCode: "desc" },
+    orderBy: { id: "desc" },
+    take: CODE_LOOKBACK,
     select: { bookingCode: true },
   });
-  const n = last ? parseInt(last.bookingCode.slice(prefix.length), 10) + 1 : 1;
+  const n = highestCodeNumber(recent.map((b) => b.bookingCode), prefix) + 1;
   return `${prefix}${String(n).padStart(digits, "0")}`;
 };
 
