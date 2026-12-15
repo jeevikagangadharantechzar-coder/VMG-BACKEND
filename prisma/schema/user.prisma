@@ -25,6 +25,7 @@ model User {
   customer       Customer?       @relation(fields: [customerId], references: [id])
   passwordResets PasswordReset[]
   settingUpdates Setting[]       @relation("SettingUpdatedBy")
+  driverBookings Booking[]       @relation("BookingDriver")
 
   @@index([roleId])
   @@index([customerId])

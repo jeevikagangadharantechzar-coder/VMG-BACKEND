@@ -1,4 +1,5 @@
 import { CUSTOMER_SETTINGS } from "./customer.constant.js";
+import { BOOKING_SETTINGS } from "./booking.constant.js";
 
 // Default application settings. Values are stored as strings and cast by `type`.
 const DEFAULT_SETTINGS = [
@@ -19,7 +20,7 @@ const DEFAULT_SETTINGS = [
   // Trip rules from the flow document
   { key: "trip.pickup_early_minutes", value: "60", type: "NUMBER", group: "trip", label: "Driver must reach pickup before loading (minutes)" },
   { key: "trip.driver_reject_window_hours", value: "3", type: "NUMBER", group: "trip", label: "Driver can reject trip within (hours)" },
-  { key: "trip.trip_types", value: '["ONE_WAY","TWO_WAY","CONSOLE"]', type: "JSON", group: "trip", label: "Trip types" },
+  { key: "trip.trip_types", value: '["ONE_WAY","TWO_WAY","CONSOLE"]', type: "JSON", group: "trip", label: "Trip types", isPublic: true },
   { key: "trip.goods_types", value: '["LOOSE","PALLET","BAG"]', type: "JSON", group: "trip", label: "Goods types", isPublic: true },
 
   // POD
@@ -32,6 +33,9 @@ const DEFAULT_SETTINGS = [
 
   // Customer onboarding dropdowns + Customer ID format
   ...CUSTOMER_SETTINGS,
+
+  // Booking ID format + booking form limits
+  ...BOOKING_SETTINGS,
 ];
 
 export { DEFAULT_SETTINGS };

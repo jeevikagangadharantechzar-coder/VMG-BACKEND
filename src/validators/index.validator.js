@@ -4,3 +4,4 @@ export * as roleValidator from "./role.validator.js";
 export * as permissionValidator from "./permission.validator.js";
 export * as settingValidator from "./setting.validator.js";
 export * as customerValidator from "./customer.validator.js";
+export * as bookingValidator from "./booking.validator.js";
