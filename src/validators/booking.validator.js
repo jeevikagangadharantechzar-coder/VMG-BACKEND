@@ -129,10 +129,16 @@ const locationList = { query: listQuery.extend({ favorite: z.enum(["true", "fals
 const locationCreate = { body: location };
 const locationUpdate = { params: idParam, body: location.partial() };
 const locationId = { params: idParam };
+const reverseGeocode = {
+  query: z.object({
+    lat: z.coerce.number().min(-90).max(90),
+    lng: z.coerce.number().min(-180).max(180),
+  }),
+};
 
 export {
   myList, create, getById, update, cancel,
   list, adminCreate, confirm, assign, reject, adminCancel, complete,
   driverList, decline, stopAction,
-  locationList, locationCreate, locationUpdate, locationId,
+  locationList, locationCreate, locationUpdate, locationId, reverseGeocode,
 };

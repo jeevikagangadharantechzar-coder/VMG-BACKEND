@@ -12,4 +12,10 @@ const remove = async (req, res) => {
   success(res, null, "Location deleted");
 };
 
-export { list, create, update, remove };
+/** Map pin -> address for the booking "Choose on map" screen. */
+const reverseGeocode = async (req, res) => {
+  const { lat, lng } = req.validatedQuery;
+  success(res, await s.reverseGeocode(lat, lng), "Address found");
+};
+
+export { list, create, update, remove, reverseGeocode };

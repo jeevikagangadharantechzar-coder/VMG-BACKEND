@@ -16,6 +16,8 @@ router.get("/me/locations", ...me, authorize("bookings.create"), validate(v.loca
 router.post("/me/locations", ...me, authorize("bookings.create"), validate(v.locationCreate), l.create);
 router.put("/me/locations/:id", ...me, authorize("bookings.create"), validate(v.locationUpdate), l.update);
 router.delete("/me/locations/:id", ...me, authorize("bookings.create"), validate(v.locationId), l.remove);
+// "Choose on map": pin position -> address (before /me/:id so "geocode" is not read as an id)
+router.get("/me/geocode/reverse", ...me, authorize("bookings.create"), validate(v.reverseGeocode), l.reverseGeocode);
 
 router.get("/me", ...me, authorize("bookings.view"), validate(v.myList), c.myList);
 router.post("/me", ...me, authorize("bookings.create"), validate(v.create), c.create);
