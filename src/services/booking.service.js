@@ -299,7 +299,7 @@ const createBooking = async ({ customer, body, routes, user, source, extra = {} 
           routes: routesCreate(routes),
           events: {
             create: [
-              { status: S.PENDING_REVIEW, note: source === "ADMIN" ? "Order created by VMG" : "Booking submitted", ...actorOf(user) },
+              { status: S.PENDING_REVIEW, note: source === "ADMIN" ? "Trip created by VMG" : "Booking submitted", ...actorOf(user) },
               ...(status === S.CONFIRMED ? [{ status, note: "Price and trip type set", ...actorOf(user) }] : []),
             ],
           },
@@ -465,7 +465,7 @@ const myCancel = async (customerId, id, reason, user) => {
   return format(await load({ id: b.id }));
 };
 
-/* ====================== Admin web (Orders) ====================== */
+/* ====================== Admin web (Trips) ====================== */
 
 const list = async (q) => {
   const base = {};
@@ -500,10 +500,10 @@ const list = async (q) => {
 
 const getById = async (id) => format(await load({ id: Number(id) }));
 
-/** "New order" from the customer detail page. With tripType + price it starts CONFIRMED. */
+/** "New trip" from the customer detail page. With tripType + price it starts CONFIRMED. */
 const adminCreate = async (body, user) => {
   const customer = await activeCustomer(body.customerId);
-  if (customer.status !== CUSTOMER_STATUS.ACTIVE) throw ApiError.badRequest("Orders can only be created for active customers");
+  if (customer.status !== CUSTOMER_STATUS.ACTIVE) throw ApiError.badRequest("Trips can only be created for active customers");
   const routes = await prepareBody(customer.id, body, { checkLeadTime: false });
   const priced = body.tripType !== undefined && body.price !== undefined;
   if ((body.tripType !== undefined) !== (body.price !== undefined)) throw ApiError.badRequest("Send tripType and price together");

@@ -21,7 +21,7 @@ const list = async (req, res) => listed(res, await s.list(req.validatedQuery), "
 const getById = async (req, res) => success(res, await s.getById(req.params.id));
 const adminCreate = async (req, res) => {
   const b = await s.adminCreate(req.body, req.user);
-  created(res, b, `Order ${b.bookingCode} created`);
+  created(res, b, `Trip ${b.bookingCode} created`);
 };
 const adminUpdate = async (req, res) => success(res, await s.adminUpdate(req.params.id, req.body, req.user), "Booking updated");
 const confirm = async (req, res) => success(res, await s.confirm(req.params.id, req.body, req.user), "Booking confirmed");

@@ -25,7 +25,7 @@ router.get("/me/:id", ...me, authorize("bookings.view"), validate(v.getById), c.
 router.put("/me/:id", ...me, authorize("bookings.update"), validate(v.update), c.myUpdate);
 router.post("/me/:id/cancel", ...me, authorize("bookings.update"), validate(v.cancel), c.myCancel);
 
-/* ---------- Admin web (Orders) ---------- */
+/* ---------- Admin web (Trips) ---------- */
 router.get("/", authorize("bookings.view"), validate(v.list), c.list);
 router.post("/", authorize("bookings.create"), validate(v.adminCreate), c.adminCreate);
 router.get("/:id", authorize("bookings.view"), validate(v.getById), c.getById);

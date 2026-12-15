@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "VMG Backend API",
-    "description": "A. ADMIN PANEL (Web): users, roles, permissions, settings, customers, trucks.\nB. MOBILE APP (Driver & Customer): login, profile, password, customer registration.\nC. CUSTOMER APPROVAL: admin approves/rejects registrations, then what the customer app sees.\nD. PROFILE PICTURE: upload as base64 JSON (or multipart file).\nE. BOOKING: customer books, planner confirms and assigns, driver runs the trip.\nF. CLEANUP: deletes the test data (test bookings stay in the Orders list; there is no delete-booking API).\n\nSetup: set `password` (SEED_ADMIN_PASSWORD from .env) in Variables, then Run collection top to bottom.",
+    "description": "A. ADMIN PANEL (Web): users, roles, permissions, settings, customers, trucks.\nB. MOBILE APP (Driver & Customer): login, profile, password, customer registration.\nC. CUSTOMER APPROVAL: admin approves/rejects registrations, then what the customer app sees.\nD. PROFILE PICTURE: upload as base64 JSON (or multipart file).\nE. BOOKING: customer books, planner confirms and assigns, driver runs the trip.\nF. CLEANUP: deletes the test data (test bookings stay in the Trips list; there is no delete-booking API).\n\nSetup: set `password` (SEED_ADMIN_PASSWORD from .env) in Variables, then Run collection top to bottom.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -2345,23 +2345,23 @@
           ]
         },
         {
-          "name": "2. Admin web - Orders (planner)",
+          "name": "2. Admin web - Trips (planner)",
           "description": "Uses the admin {{token}}.",
           "item": [
             {
-              "name": "O1 List orders",
+              "name": "O1 List trips",
               "request": {
                 "method": "GET",
-                "description": "Orders page. meta.counts = tab badges. from / to = loading date YYYY-MM-DD. customerId = the customer page's Trips tab.",
+                "description": "Trips page. meta.counts = tab badges. from / to = loading date YYYY-MM-DD. customerId = the customer page's Trips tab.",
                 "header": [],
                 "url": "{{baseUrl}}/bookings?status=PENDING_REVIEW&customerId=&driverId=&source=&from=&to=&search=&page=1&limit=10"
               }
             },
             {
-              "name": "O2 Get order",
+              "name": "O2 Get trip",
               "request": {
                 "method": "GET",
-                "description": "Order detail with timeline.",
+                "description": "Trip detail with timeline.",
                 "header": [],
                 "url": "{{baseUrl}}/bookings/{{bookingId}}"
               }
@@ -2413,7 +2413,7 @@
               }
             },
             {
-              "name": "O7 Reject order",
+              "name": "O7 Reject trip",
               "request": {
                 "method": "POST",
                 "description": "Only in Planner review / Confirmed. reason is required.",
@@ -2436,7 +2436,7 @@
               }
             },
             {
-              "name": "O3 New order for a customer",
+              "name": "O3 New trip for a customer",
               "event": [
                 {
                   "listen": "prerequest",
@@ -2461,7 +2461,7 @@
               ],
               "request": {
                 "method": "POST",
-                "description": "Admin creates the order. With tripType + price it starts CONFIRMED. Saves {{adminBookingId}}.",
+                "description": "Admin creates the trip. With tripType + price it starts CONFIRMED. Saves {{adminBookingId}}.",
                 "header": [
                   {
                     "key": "Content-Type",
@@ -2481,7 +2481,7 @@
               }
             },
             {
-              "name": "O4 Edit order",
+              "name": "O4 Edit trip",
               "event": [
                 {
                   "listen": "prerequest",
@@ -2771,7 +2771,7 @@
               }
             },
             {
-              "name": "O8 Cancel order (admin)",
+              "name": "O8 Cancel trip (admin)",
               "request": {
                 "method": "POST",
                 "description": "Until the driver starts. reason is required.",

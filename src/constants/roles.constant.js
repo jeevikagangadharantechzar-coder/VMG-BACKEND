@@ -12,7 +12,7 @@ const ROLE_SLUGS = Object.freeze({
 const DEFAULT_ROLES = [
   { slug: ROLE_SLUGS.SUPER_ADMIN, name: "Super Admin", description: "Full access to everything", isSystem: true },
   { slug: ROLE_SLUGS.ADMIN, name: "Admin", description: "Administration, POD verification, invoicing, tickets", isSystem: true },
-  { slug: ROLE_SLUGS.PLANNER, name: "Planner", description: "Order review, pricing, trip type and assignment", isSystem: true },
+  { slug: ROLE_SLUGS.PLANNER, name: "Planner", description: "Trip review, pricing, trip type and assignment", isSystem: true },
   { slug: ROLE_SLUGS.DRIVER, name: "Driver", description: "Accept trips, pickup/unloading, POD upload", isSystem: true },
   { slug: ROLE_SLUGS.CUSTOMER, name: "Customer", description: "Bookings, tracking, POD and invoices", isSystem: true },
   { slug: ROLE_SLUGS.FINANCE, name: "Finance", description: "Payments received and salary payout", isSystem: true },
