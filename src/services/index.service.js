@@ -7,3 +7,4 @@ export * as customerService from "./customer.service.js";
 export * as bookingService from "./booking.service.js";
 export * as locationService from "./location.service.js";
 export * as truckService from "./truck.service.js";
+export * as driverService from "./driver.service.js";

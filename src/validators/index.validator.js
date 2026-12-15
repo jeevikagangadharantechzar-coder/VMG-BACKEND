@@ -6,3 +6,4 @@ export * as settingValidator from "./setting.validator.js";
 export * as customerValidator from "./customer.validator.js";
 export * as bookingValidator from "./booking.validator.js";
 export * as truckValidator from "./truck.validator.js";
+export * as driverValidator from "./driver.validator.js";

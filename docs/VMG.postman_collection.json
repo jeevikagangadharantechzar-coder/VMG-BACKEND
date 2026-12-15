@@ -2390,6 +2390,24 @@
               }
             },
             {
+              "name": "O10 Drivers for assign dropdown",
+              "request": {
+                "method": "GET",
+                "description": "Permission: drivers.view (planner has it). Use id as driverId in O6. Disable rows with canAssign = false and show blockedReason.",
+                "header": [],
+                "url": "{{baseUrl}}/drivers?status=ACTIVE&search=&page=1&limit=100"
+              }
+            },
+            {
+              "name": "T1 Trucks for assign dropdown",
+              "request": {
+                "method": "GET",
+                "description": "minCapacity = the trip's load.tonnage. Use id as truckId in O6.",
+                "header": [],
+                "url": "{{baseUrl}}/trucks?status=ACTIVE&minCapacity=14&page=1&limit=100"
+              }
+            },
+            {
               "name": "O6 Assign driver & truck",
               "request": {
                 "method": "POST",
