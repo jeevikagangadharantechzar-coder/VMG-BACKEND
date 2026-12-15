@@ -1,5 +1,6 @@
 import { CUSTOMER_SETTINGS } from "./customer.constant.js";
 import { BOOKING_SETTINGS } from "./booking.constant.js";
+import { TRUCK_SETTINGS } from "./truck.constant.js";
 
 // Default application settings. Values are stored as strings and cast by `type`.
 const DEFAULT_SETTINGS = [
@@ -36,6 +37,9 @@ const DEFAULT_SETTINGS = [
 
   // Booking ID format + booking form limits
   ...BOOKING_SETTINGS,
+
+  // Truck type dropdown
+  ...TRUCK_SETTINGS,
 ];
 
 export { DEFAULT_SETTINGS };

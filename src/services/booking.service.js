@@ -1,7 +1,7 @@
 // Booking workflow (customer app -> planner -> driver):
 // PENDING_REVIEW -> CONFIRMED (price + trip type) -> ASSIGNED (driver & truck) -> ACCEPTED (driver)
 //   -> IN_TRANSIT -> DELIVERED (awaiting POD) -> COMPLETED.   Side exits: REJECTED, CANCELLED.
-import { prisma, Booking, Customer, User } from "../models/index.model.js";
+import { prisma, Booking, Customer, User, Truck } from "../models/index.model.js";
 import { ApiError, getPagination, buildMeta, getSort } from "../utils/index.js";
 import {
   BOOKING_STATUS as S, BOOKING_STATUS_LABELS, OPEN_STATUSES, STATUS_GROUPS, CUSTOMER_CANCELLABLE, ADMIN_CANCELLABLE,
@@ -9,6 +9,7 @@ import {
 } from "../constants/index.js";
 import * as settingService from "./setting.service.js";
 import * as locationService from "./location.service.js";
+import * as truckService from "./truck.service.js";
 
 /* ====================== Helpers ====================== */
 
@@ -50,6 +51,7 @@ const include = {
   routes: { orderBy: { sequence: "asc" }, include: stopsInclude },
   customer: { select: { id: true, customerCode: true, type: true, businessName: true, fullName: true, branchName: true, primaryPhone: true, profilePicture: true } },
   driver: { select: { id: true, name: true, phone: true, avatar: true } },
+  truck: { select: { id: true, type: true, capacityTonnes: true } },
 };
 const detailInclude = { ...include, events: { orderBy: { id: "asc" } } };
 
@@ -114,6 +116,9 @@ const progress = (b) => {
   });
 };
 
+/** Drivers must not see the price, which confirm() writes as "Confirmed: One Way, MYR 1500.00". */
+const hidePrice = (note) => note?.replace(/^((?:Confirmed|Price updated): .*), \S+ \d+\.\d{2}$/, "$1") ?? null;
+
 const format = (b, { forDriver = false } = {}) => {
   const routes = (b.routes || []).map(formatRoute);
   const stopCount = routes.reduce((n, r) => n + r.pickups.length + r.dropoffs.length, 0);
@@ -143,6 +148,7 @@ const format = (b, { forDriver = false } = {}) => {
     pricing: forDriver ? undefined : { price: num(b.price), currency: b.currency, plannerNote: b.plannerNote },
     driver: b.driver ? { id: b.driver.id, name: b.driver.name, phone: b.driver.phone, avatar: b.driver.avatar } : null,
     truckNo: b.truckNo,
+    truck: b.truck ? { id: b.truck.id, truckNo: b.truckNo, type: b.truck.type, capacityTonnes: num(b.truck.capacityTonnes) } : null,
     cancelReason: b.cancelReason,
     rejectionReason: b.rejectionReason,
     dates: {
@@ -162,7 +168,7 @@ const format = (b, { forDriver = false } = {}) => {
     out.timeline = b.events.map((e) => ({
       status: e.status,
       statusLabel: BOOKING_STATUS_LABELS[e.status],
-      note: e.note,
+      note: forDriver ? hidePrice(e.note) : e.note,
       by: e.actorName ? { id: e.actorId, name: e.actorName, role: e.actorRole } : null,
       at: e.createdAt,
     }));
@@ -514,6 +520,7 @@ const adminUpdate = async (id, body, user) => {
   const b = await load({ id: Number(id) }, false);
   assertStatus(b, ADMIN_EDITABLE, "edit");
   const routes = await prepareBody(b.customerId, body, { checkLeadTime: false });
+  if (b.truckId) truckService.assertCapacity(await Truck.findUnique({ where: { id: b.truckId } }), body.load.tonnage);
   await prisma.$transaction(async (tx) => {
     await tx.booking.update({
       where: { id: b.id },
@@ -541,7 +548,7 @@ const confirm = async (id, { tripType, price, plannerNote }, user) => {
 };
 
 /** Assign (or reassign) driver & truck. Driver must then accept. */
-const assign = async (id, { driverId, truckNo }, user) => {
+const assign = async (id, { driverId, truckId, truckNo }, user) => {
   const b = await load({ id: Number(id) }, false);
   assertStatus(b, [S.CONFIRMED, S.ASSIGNED, S.ACCEPTED], "assign a driver");
 
@@ -555,10 +562,12 @@ const assign = async (id, { driverId, truckNo }, user) => {
     if (pending) throw ApiError.badRequest(`${driver.name} has ${plural(pending, "trip")} awaiting POD. Assign another driver`);
   }
 
+  const truck = await truckService.findAssignable({ truckId, truckNo }, b.tonnage);
+
   await prisma.$transaction((tx) =>
     transition(b.id, [b.status],
-      { status: S.ASSIGNED, driverId, truckNo, assignedAt: new Date(), acceptedAt: null },
-      { status: S.ASSIGNED, note: `${b.driverId ? "Reassigned" : "Assigned"} to ${driver.name} · ${truckNo}`, ...actorOf(user) }, tx)
+      { status: S.ASSIGNED, driverId, truckId: truck.id, truckNo: truck.truckNo, assignedAt: new Date(), acceptedAt: null },
+      { status: S.ASSIGNED, note: `${b.driverId ? "Reassigned" : "Assigned"} to ${driver.name} · ${truck.truckNo}`, ...actorOf(user) }, tx)
   );
   return format(await load({ id: b.id }));
 };
@@ -623,7 +632,7 @@ const decline = async (driverId, id, reason, user) => {
     throw ApiError.badRequest(`Trips can only be declined within ${hours} hours of assignment. Please contact the planner`);
   }
   await prisma.$transaction((tx) =>
-    transition(b.id, [S.ASSIGNED, S.ACCEPTED], { status: S.CONFIRMED, driverId: null, truckNo: null, assignedAt: null, acceptedAt: null },
+    transition(b.id, [S.ASSIGNED, S.ACCEPTED], { status: S.CONFIRMED, driverId: null, truckId: null, truckNo: null, assignedAt: null, acceptedAt: null },
       { status: S.CONFIRMED, note: `Declined by ${user.name}: ${reason}`, ...actorOf(user) }, tx, { driverId })
   );
   return { id: b.id, bookingCode: b.bookingCode, status: S.CONFIRMED, message: "Trip returned to the planner" };

@@ -16,7 +16,7 @@ const MODULES = {
   payments: ["view", "create", "update"],
   salaries: ["view", "generate", "review", "pay"],
   tickets: [...ACTIONS, "assign", "resolve"],
-  vehicles: ACTIONS,
+  trucks: ACTIONS,
   drivers: ACTIONS,
   reports: ["view", "export"],
 };
@@ -45,7 +45,7 @@ const DEFAULT_ROLE_PERMISSIONS = {
     ...all("trips"),
     ...only("pods", ["view", "verify"]),
     ...all("tickets"),
-    ...only("vehicles", ["view"]),
+    ...only("trucks", ["view"]),
     ...only("drivers", ["view"]),
   ],
   driver: [

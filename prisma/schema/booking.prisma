@@ -51,7 +51,8 @@ model Booking {
 
   // Driver & truck
   driverId   Int?      @map("driver_id")
-  truckNo    String?   @map("truck_no") @db.VarChar(20)
+  truckId    Int?      @map("truck_id")
+  truckNo    String?   @map("truck_no") @db.VarChar(20) // copy at assignment time, so history survives a truck edit
   assignedAt DateTime? @map("assigned_at")
   acceptedAt DateTime? @map("accepted_at")
   startedAt  DateTime? @map("started_at")
@@ -71,11 +72,13 @@ model Booking {
 
   customer Customer       @relation(fields: [customerId], references: [id])
   driver   User?          @relation("BookingDriver", fields: [driverId], references: [id])
+  truck    Truck?         @relation(fields: [truckId], references: [id])
   routes   BookingRoute[]
   events   BookingEvent[]
 
   @@index([customerId, status])
   @@index([driverId, status])
+  @@index([truckId, status])
   @@index([status, loadingAt])
   @@map("bookings")
 }

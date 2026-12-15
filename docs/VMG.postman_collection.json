@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "VMG Backend API",
-    "description": "A. ADMIN PANEL (Web): users, roles, permissions, settings, customers.\nB. MOBILE APP (Driver & Customer): login, profile, password, customer registration.\nC. CUSTOMER APPROVAL: admin approves/rejects registrations, then what the customer app sees.\nD. PROFILE PICTURE: upload as base64 JSON (or multipart file).\nE. BOOKING: customer books, planner confirms and assigns, driver runs the trip.\nF. CLEANUP: deletes the test data (test bookings stay in the Orders list; there is no delete-booking API).\n\nSetup: set `password` (SEED_ADMIN_PASSWORD from .env) in Variables, then Run collection top to bottom.",
+    "description": "A. ADMIN PANEL (Web): users, roles, permissions, settings, customers, trucks.\nB. MOBILE APP (Driver & Customer): login, profile, password, customer registration.\nC. CUSTOMER APPROVAL: admin approves/rejects registrations, then what the customer app sees.\nD. PROFILE PICTURE: upload as base64 JSON (or multipart file).\nE. BOOKING: customer books, planner confirms and assigns, driver runs the trip.\nF. CLEANUP: deletes the test data (test bookings stay in the Orders list; there is no delete-booking API).\n\nSetup: set `password` (SEED_ADMIN_PASSWORD from .env) in Variables, then Run collection top to bottom.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -153,6 +153,10 @@
     },
     {
       "key": "stopId",
+      "value": ""
+    },
+    {
+      "key": "truckId",
       "value": ""
     }
   ],
@@ -789,6 +793,134 @@
                   }
                 ],
                 "url": "{{baseUrl}}/customers/{{adminCustomerId}}/status",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"ACTIVE\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "7. Trucks (Master data)",
+          "description": "Permission: trucks.*. Admin adds trucks; the planner picks one when assigning a driver (E > O6).",
+          "item": [
+            {
+              "name": "T2 Add truck",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const j = pm.response.json();",
+                      "try { const v = j.data.id; if (v !== undefined && v !== null) pm.collectionVariables.set(\"truckId\", v); } catch (e) {}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "description": "type = one of the truck.types setting. Dates are YYYY-MM-DD and optional. status defaults to ACTIVE. Saves {{truckId}}.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/trucks",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"truckNo\": \"TST {{$timestamp}}\",\n  \"type\": \"CURTAIN_SIDER\",\n  \"capacityTonnes\": 20,\n  \"roadTaxExpiry\": \"2027-06-30\",\n  \"insuranceExpiry\": \"2027-06-30\",\n  \"notes\": \"Test truck\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "T1 List trucks",
+              "request": {
+                "method": "GET",
+                "description": "meta.counts = tab badges. minCapacity = only trucks that can carry that many tonnes (use it in the assign dropdown).",
+                "header": [],
+                "url": "{{baseUrl}}/trucks?status=ACTIVE&type=&minCapacity=&search=&page=1&limit=10"
+              }
+            },
+            {
+              "name": "T3 Get truck",
+              "request": {
+                "method": "GET",
+                "description": "openTrips = trips this truck is currently given to.",
+                "header": [],
+                "url": "{{baseUrl}}/trucks/{{truckId}}"
+              }
+            },
+            {
+              "name": "T4 Edit truck",
+              "request": {
+                "method": "PUT",
+                "description": "Send only the changed fields.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/trucks/{{truckId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"capacityTonnes\": 25,\n  \"notes\": \"Tail lift fitted\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "T5 Truck under maintenance",
+              "request": {
+                "method": "PATCH",
+                "description": "ACTIVE | MAINTENANCE | INACTIVE. Only ACTIVE trucks can be assigned.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/trucks/{{truckId}}/status",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"MAINTENANCE\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "T5 Truck active again",
+              "request": {
+                "method": "PATCH",
+                "description": "Needed for the booking flow in section E.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/trucks/{{truckId}}/status",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"status\": \"ACTIVE\"\n}",
@@ -2261,7 +2393,7 @@
               "name": "O6 Assign driver & truck",
               "request": {
                 "method": "POST",
-                "description": "CONFIRMED -> ASSIGNED. driverId = a user with the Driver role. Refused while that driver has a trip awaiting POD.",
+                "description": "CONFIRMED -> ASSIGNED. driverId = a user with the Driver role. Refused while that driver has a trip awaiting POD. truckId = an ACTIVE truck from the Trucks list that can carry the load.",
                 "header": [
                   {
                     "key": "Content-Type",
@@ -2271,7 +2403,7 @@
                 "url": "{{baseUrl}}/bookings/{{bookingId}}/assign",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"driverId\": {{userId}},\n  \"truckNo\": \"WXA 1234\"\n}",
+                  "raw": "{\n  \"driverId\": {{userId}},\n  \"truckId\": {{truckId}}\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2387,7 +2519,7 @@
               "name": "O6 Assign driver (to decline)",
               "request": {
                 "method": "POST",
-                "description": "The driver declines this one in folder 3.",
+                "description": "The driver declines this one in folder 3. truckId = an ACTIVE truck from the Trucks list that can carry the load.",
                 "header": [
                   {
                     "key": "Content-Type",
@@ -2397,7 +2529,7 @@
                 "url": "{{baseUrl}}/bookings/{{adminBookingId}}/assign",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"driverId\": {{userId}},\n  \"truckNo\": \"WXB 5678\"\n}",
+                  "raw": "{\n  \"driverId\": {{userId}},\n  \"truckId\": {{truckId}}\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2707,6 +2839,15 @@
       "name": "F. CLEANUP (deletes test data)",
       "description": "Run last. Uses the admin token.",
       "item": [
+        {
+          "name": "T6 Delete test truck",
+          "request": {
+            "method": "DELETE",
+            "description": "Refused (409) while the truck is on an open trip.",
+            "header": [],
+            "url": "{{baseUrl}}/trucks/{{truckId}}"
+          }
+        },
         {
           "name": "Delete test driver",
           "request": {

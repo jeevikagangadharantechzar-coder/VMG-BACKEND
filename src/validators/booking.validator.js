@@ -91,10 +91,14 @@ const confirm = {
 };
 const assign = {
   params: idParam,
-  body: z.object({
-    driverId: z.coerce.number().int().positive(),
-    truckNo: z.string().trim().min(1).max(20).transform((v) => v.toUpperCase()),
-  }),
+  // Truck from the Trucks list, by id (preferred) or by number
+  body: z
+    .object({
+      driverId: z.coerce.number().int().positive(),
+      truckId: z.coerce.number().int().positive().optional(),
+      truckNo: z.string().trim().min(1).max(20).optional(),
+    })
+    .refine((b) => b.truckId || b.truckNo, { message: "Choose a truck (truckId)", path: ["truckId"] }),
 };
 const reject = { params: idParam, body: z.object({ reason: z.string().trim().min(3, "Give a reason").max(500) }) };
 const adminCancel = { params: idParam, body: z.object({ reason: z.string().trim().min(3, "Give a reason").max(500) }) };

@@ -1,0 +1,29 @@
+// Trucks master data (Web > Master data > Trucks). The planner picks one when assigning a driver.
+
+enum TruckStatus {
+  ACTIVE      // can be assigned
+  MAINTENANCE // in workshop, cannot be assigned
+  INACTIVE    // no longer in use
+}
+
+model Truck {
+  id              Int         @id @default(autoincrement())
+  truckNo         String      @map("truck_no") @db.VarChar(20) // as shown: "WXA 1234"
+  truckKey        String      @unique @map("truck_key") @db.VarChar(60) // "WXA1234": so "WXA 1234" and "wxa-1234" cannot both exist
+  type            String      @db.VarChar(50) // settings truck.types
+  capacityTonnes  Decimal     @map("capacity_tonnes") @db.Decimal(10, 2)
+  roadTaxExpiry   DateTime?   @map("road_tax_expiry") @db.Date
+  insuranceExpiry DateTime?   @map("insurance_expiry") @db.Date
+  notes           String?     @db.VarChar(500)
+  status          TruckStatus @default(ACTIVE)
+
+  createdBy Int?      @map("created_by")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  bookings Booking[]
+
+  @@index([status])
+  @@map("trucks")
+}

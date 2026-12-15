@@ -9,6 +9,7 @@ import settingRoutes from "./setting.routes.js";
 import customerRoutes from "./customer.routes.js";
 import bookingRoutes from "./booking.routes.js";
 import driverRoutes from "./driver.routes.js";
+import truckRoutes from "./truck.routes.js";
 
 const router = Router();
 
@@ -30,5 +31,6 @@ router.use("/settings", settingRoutes);
 router.use("/customers", customerRoutes);
 router.use("/bookings", bookingRoutes);
 router.use("/driver", driverRoutes);
+router.use("/trucks", truckRoutes);
 
 export default router;
