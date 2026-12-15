@@ -7,6 +7,8 @@ import roleRoutes from "./role.routes.js";
 import permissionRoutes from "./permission.routes.js";
 import settingRoutes from "./setting.routes.js";
 import customerRoutes from "./customer.routes.js";
+import bookingRoutes from "./booking.routes.js";
+import driverRoutes from "./driver.routes.js";
 
 const router = Router();
 
@@ -26,5 +28,7 @@ router.use("/roles", roleRoutes);
 router.use("/permissions", permissionRoutes);
 router.use("/settings", settingRoutes);
 router.use("/customers", customerRoutes);
+router.use("/bookings", bookingRoutes);
+router.use("/driver", driverRoutes);
 
 export default router;

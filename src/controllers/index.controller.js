@@ -6,3 +6,5 @@ export * as roleController from "./role.controller.js";
 export * as permissionController from "./permission.controller.js";
 export * as settingController from "./setting.controller.js";
 export * as customerController from "./customer.controller.js";
+export * as bookingController from "./booking.controller.js";
+export * as locationController from "./location.controller.js";

@@ -69,7 +69,11 @@ const changePassword = async(userId, { currentPassword, newPassword }) => {
     return { token: signToken({ sub: user.id, role: user.role.slug }), tokenType: "Bearer", expiresIn: jwtConfig.expiresIn };
 };
 
-
+/**
+ * Creates a one-time reset token and emails a link: <FRONTEND_URL>/reset-password?token=...
+ * Always responds the same way whether or not the email exists (no account enumeration).
+ * In development without SMTP, the token is returned in the response so the flow can be tested.
+ */
 const forgotPassword = async({ email }) => {
     const user = await User.findFirst({ where: { email, deletedAt: null, status: "ACTIVE" } });
     if (!user) return {};
@@ -79,7 +83,7 @@ const forgotPassword = async({ email }) => {
 
     await prisma.$transaction([
         PasswordReset.deleteMany({ where: { userId: user.id, usedAt: null } }),
-        PasswordReset.create({ data: { userId: user.id, tokenHash: sha256(token), expiresAt: new Date(Date.now() + minutes * 60 * 1000) } }),
+        PasswordReset.create({ data: { userId: user.id, tokenHash: sha256(token), expiresAt: new Date(Date.now() + minutes * 60_000) } }),
     ]);
 
     const link = `${frontendUrl}/reset-password?token=${token}`;

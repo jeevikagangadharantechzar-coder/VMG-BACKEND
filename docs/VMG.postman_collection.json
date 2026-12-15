@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "VMG Backend API",
-    "description": "A. ADMIN PANEL (Web): users, roles, permissions, settings, customers.\nB. MOBILE APP (Driver & Customer): login, profile, password, customer registration.\nC. CUSTOMER APPROVAL: admin approves/rejects registrations, then what the customer app sees.\nD. PROFILE PICTURE: upload as base64 JSON (or multipart file).\nE. CLEANUP: deletes the test data.\n\nSetup: set `password` (SEED_ADMIN_PASSWORD from .env) in Variables, then Run collection top to bottom.",
+    "description": "A. ADMIN PANEL (Web): users, roles, permissions, settings, customers.\nB. MOBILE APP (Driver & Customer): login, profile, password, customer registration.\nC. CUSTOMER APPROVAL: admin approves/rejects registrations, then what the customer app sees.\nD. PROFILE PICTURE: upload as base64 JSON (or multipart file).\nE. BOOKING: customer books, planner confirms and assigns, driver runs the trip.\nF. CLEANUP: deletes the test data (test bookings stay in the Orders list; there is no delete-booking API).\n\nSetup: set `password` (SEED_ADMIN_PASSWORD from .env) in Variables, then Run collection top to bottom.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -121,6 +121,38 @@
     },
     {
       "key": "settingKey",
+      "value": ""
+    },
+    {
+      "key": "loadingAt",
+      "value": ""
+    },
+    {
+      "key": "locationId",
+      "value": ""
+    },
+    {
+      "key": "bookingId",
+      "value": ""
+    },
+    {
+      "key": "bookingCode",
+      "value": ""
+    },
+    {
+      "key": "cancelBookingId",
+      "value": ""
+    },
+    {
+      "key": "rejectBookingId",
+      "value": ""
+    },
+    {
+      "key": "adminBookingId",
+      "value": ""
+    },
+    {
+      "key": "stopId",
       "value": ""
     }
   ],
@@ -1716,7 +1748,963 @@
       ]
     },
     {
-      "name": "E. CLEANUP (deletes test data)",
+      "name": "E. BOOKING (Customer -> Planner -> Driver)",
+      "description": "Full booking flow. Run A-D first: it needs the approved company (customerEmail), the test driver (userId, driverEmail) and the admin token.\nStatus: PENDING_REVIEW -> CONFIRMED -> ASSIGNED -> ACCEPTED -> IN_TRANSIT -> DELIVERED -> COMPLETED (or REJECTED / CANCELLED). Codes (B1, O5, D3...) match docs/DEVELOPER_GUIDE.md.",
+      "item": [
+        {
+          "name": "1. Customer app - New booking",
+          "description": "Customer login. Only ACTIVE customers can book.",
+          "item": [
+            {
+              "name": "Customer Login (booking)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const j = pm.response.json();",
+                      "try { const v = j.data.token; if (v !== undefined && v !== null) pm.collectionVariables.set(\"customerToken\", v); } catch (e) {}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "description": "Approved company customer. Saves {{customerToken}}.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/login",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{customerEmail}}\",\n  \"password\": \"{{testPassword2}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "B1 Booking options",
+              "request": {
+                "method": "GET",
+                "description": "Goods types, limits, earliest loading time, billing line and canBook for the New booking form.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{customerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/bookings/me/options"
+              }
+            },
+            {
+              "name": "L2 Save a place",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const j = pm.response.json();",
+                      "try { const v = j.data.id; if (v !== undefined && v !== null) pm.collectionVariables.set(\"locationId\", v); } catch (e) {}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "description": "Adds a place to the Destination screen. isFavorite = star.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{customerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/bookings/me/locations",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"locationName\": \"Penang Warehouse\",\n  \"address\": \"Bayan Lepas FIZ\",\n  \"city\": \"Penang\",\n  \"state\": \"Pulau Pinang\",\n  \"postalCode\": \"11900\",\n  \"isFavorite\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "L1 Saved & recent places",
+              "request": {
+                "method": "GET",
+                "description": "Favourites first, then recently used. Add &favorite=true for starred only.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{customerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/bookings/me/locations?search=&page=1&limit=20"
+              }
+            },
+            {
+              "name": "L3 Edit / star a place",
+              "request": {
+                "method": "PUT",
+                "description": "Send only the changed fields.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{customerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/bookings/me/locations/{{locationId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"isFavorite\": true,\n  \"contactName\": \"Lim\",\n  \"contactPhone\": \"0124445566\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "B3 Submit booking",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Loading time = 3 days from now, so this never goes out of date",
+                      "pm.collectionVariables.set(\"loadingAt\", new Date(Date.now() + 3 * 86400000).toISOString());"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const j = pm.response.json();",
+                      "try { const v = j.data.id; if (v !== undefined && v !== null) pm.collectionVariables.set(\"bookingId\", v); } catch (e) {}",
+                      "try { const v = j.data.bookingCode; if (v !== undefined && v !== null) pm.collectionVariables.set(\"bookingCode\", v); } catch (e) {}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "description": "Submit request. Route 2 drops at a saved place (savedLocationId). Saves {{bookingId}}.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{customerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/bookings/me",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"loadingAt\": \"{{loadingAt}}\",\n  \"routes\": [\n    {\n      \"pickups\": [\n        {\n          \"address\": \"LOT 898, Jalan Reservoir\",\n          \"city\": \"Taiping\",\n          \"state\": \"Perak\",\n          \"contactName\": \"Catherine\",\n          \"contactPhone\": \"60162112117\"\n        },\n        {\n          \"address\": \"Kamunting Industrial Estate\",\n          \"city\": \"Taiping\",\n          \"state\": \"Perak\"\n        }\n      ],\n      \"dropoffs\": [\n        {\n          \"locationName\": \"Hicom Glenmarie Industrial Park\",\n          \"address\": \"Jalan Pelukis U1/46\",\n          \"city\": \"Shah Alam\",\n          \"state\": \"Selangor\",\n          \"latitude\": 3.0897,\n          \"longitude\": 101.5539\n        }\n      ]\n    },\n    {\n      \"pickups\": [\n        {\n          \"locationName\": \"Hicom Glenmarie Industrial Park\",\n          \"address\": \"Jalan Pelukis U1/46\",\n          \"city\": \"Shah Alam\",\n          \"state\": \"Selangor\",\n          \"latitude\": 3.0897,\n          \"longitude\": 101.5539\n        }\n      ],\n      \"dropoffs\": [\n        {\n          \"savedLocationId\": {{locationId}}\n        }\n      ]\n    }\n  ],\n  \"load\": {\n    \"tonnage\": 12,\n    \"goodsType\": \"PALLET\",\n    \"manpower\": 2\n  },\n  \"notes\": \"Call before arrival\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "B2 Home screen",
+              "request": {
+                "method": "GET",
+                "description": "Greeting, 3 tiles and the Active trip card.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{customerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/bookings/me/home"
+              }
+            },
+            {
+              "name": "B4 My trips",
+              "request": {
+                "method": "GET",
+                "description": "Trips tab. group = active | completed | cancelled.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{customerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/bookings/me?group=active&page=1&limit=10&search="
+              }
+            },
+            {
+              "name": "B5 Track booking",
+              "request": {
+                "method": "GET",
+                "description": "Detail + progress steps + timeline.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{customerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/bookings/me/{{bookingId}}"
+              }
+            },
+            {
+              "name": "B7 Edit booking",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Loading time = 3 days from now, so this never goes out of date",
+                      "pm.collectionVariables.set(\"loadingAt\", new Date(Date.now() + 3 * 86400000).toISOString());"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "description": "Replaces the whole booking. Only while PENDING_REVIEW.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{customerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/bookings/me/{{bookingId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"loadingAt\": \"{{loadingAt}}\",\n  \"routes\": [\n    {\n      \"pickups\": [\n        {\n          \"address\": \"LOT 898, Jalan Reservoir\",\n          \"city\": \"Taiping\",\n          \"state\": \"Perak\",\n          \"contactName\": \"Catherine\",\n          \"contactPhone\": \"60162112117\"\n        },\n        {\n          \"address\": \"Kamunting Industrial Estate\",\n          \"city\": \"Taiping\",\n          \"state\": \"Perak\"\n        }\n      ],\n      \"dropoffs\": [\n        {\n          \"locationName\": \"Hicom Glenmarie Industrial Park\",\n          \"address\": \"Jalan Pelukis U1/46\",\n          \"city\": \"Shah Alam\",\n          \"state\": \"Selangor\",\n          \"latitude\": 3.0897,\n          \"longitude\": 101.5539\n        }\n      ]\n    }\n  ],\n  \"load\": {\n    \"tonnage\": 14,\n    \"goodsType\": \"PALLET\",\n    \"manpower\": 3\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "B3 Submit booking (to cancel)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Loading time = 3 days from now, so this never goes out of date",
+                      "pm.collectionVariables.set(\"loadingAt\", new Date(Date.now() + 3 * 86400000).toISOString());"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const j = pm.response.json();",
+                      "try { const v = j.data.id; if (v !== undefined && v !== null) pm.collectionVariables.set(\"cancelBookingId\", v); } catch (e) {}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "description": "Second booking, cancelled in the next request.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{customerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/bookings/me",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"loadingAt\": \"{{loadingAt}}\",\n  \"routes\": [\n    {\n      \"pickups\": [\n        {\n          \"address\": \"LOT 898, Jalan Reservoir\",\n          \"city\": \"Taiping\",\n          \"state\": \"Perak\",\n          \"contactName\": \"Catherine\",\n          \"contactPhone\": \"60162112117\"\n        }\n      ],\n      \"dropoffs\": [\n        {\n          \"locationName\": \"Hicom Glenmarie Industrial Park\",\n          \"address\": \"Jalan Pelukis U1/46\",\n          \"city\": \"Shah Alam\",\n          \"state\": \"Selangor\",\n          \"latitude\": 3.0897,\n          \"longitude\": 101.5539\n        }\n      ]\n    }\n  ],\n  \"load\": {\n    \"tonnage\": 8,\n    \"goodsType\": \"BAG\",\n    \"manpower\": 1\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "B6 Cancel booking",
+              "request": {
+                "method": "POST",
+                "description": "Allowed until the driver accepts. reason is optional.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{customerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/bookings/me/{{cancelBookingId}}/cancel",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Plan changed\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "B3 Submit booking (to reject)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Loading time = 3 days from now, so this never goes out of date",
+                      "pm.collectionVariables.set(\"loadingAt\", new Date(Date.now() + 3 * 86400000).toISOString());"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const j = pm.response.json();",
+                      "try { const v = j.data.id; if (v !== undefined && v !== null) pm.collectionVariables.set(\"rejectBookingId\", v); } catch (e) {}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "description": "Third booking, rejected by the planner in folder 2.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{customerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/bookings/me",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"loadingAt\": \"{{loadingAt}}\",\n  \"routes\": [\n    {\n      \"pickups\": [\n        {\n          \"address\": \"LOT 898, Jalan Reservoir\",\n          \"city\": \"Taiping\",\n          \"state\": \"Perak\",\n          \"contactName\": \"Catherine\",\n          \"contactPhone\": \"60162112117\"\n        }\n      ],\n      \"dropoffs\": [\n        {\n          \"locationName\": \"Hicom Glenmarie Industrial Park\",\n          \"address\": \"Jalan Pelukis U1/46\",\n          \"city\": \"Shah Alam\",\n          \"state\": \"Selangor\",\n          \"latitude\": 3.0897,\n          \"longitude\": 101.5539\n        }\n      ]\n    }\n  ],\n  \"load\": {\n    \"tonnage\": 8,\n    \"goodsType\": \"BAG\",\n    \"manpower\": 1\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Admin web - Orders (planner)",
+          "description": "Uses the admin {{token}}.",
+          "item": [
+            {
+              "name": "O1 List orders",
+              "request": {
+                "method": "GET",
+                "description": "Orders page. meta.counts = tab badges. from / to = loading date YYYY-MM-DD. customerId = the customer page's Trips tab.",
+                "header": [],
+                "url": "{{baseUrl}}/bookings?status=PENDING_REVIEW&customerId=&driverId=&source=&from=&to=&search=&page=1&limit=10"
+              }
+            },
+            {
+              "name": "O2 Get order",
+              "request": {
+                "method": "GET",
+                "description": "Order detail with timeline.",
+                "header": [],
+                "url": "{{baseUrl}}/bookings/{{bookingId}}"
+              }
+            },
+            {
+              "name": "O5 Confirm (price + trip type)",
+              "request": {
+                "method": "POST",
+                "description": "PENDING_REVIEW -> CONFIRMED. tripType: ONE_WAY | TWO_WAY | CONSOLE.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/bookings/{{bookingId}}/confirm",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"tripType\": \"ONE_WAY\",\n  \"price\": 1500,\n  \"plannerNote\": \"Confirmed by phone\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "O6 Assign driver & truck",
+              "request": {
+                "method": "POST",
+                "description": "CONFIRMED -> ASSIGNED. driverId = a user with the Driver role. Refused while that driver has a trip awaiting POD.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/bookings/{{bookingId}}/assign",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"driverId\": {{userId}},\n  \"truckNo\": \"WXA 1234\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "O7 Reject order",
+              "request": {
+                "method": "POST",
+                "description": "Only in Planner review / Confirmed. reason is required.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/bookings/{{rejectBookingId}}/reject",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"No trucks on that date\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "O3 New order for a customer",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Loading time = 3 days from now, so this never goes out of date",
+                      "pm.collectionVariables.set(\"loadingAt\", new Date(Date.now() + 3 * 86400000).toISOString());"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const j = pm.response.json();",
+                      "try { const v = j.data.id; if (v !== undefined && v !== null) pm.collectionVariables.set(\"adminBookingId\", v); } catch (e) {}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "description": "Admin creates the order. With tripType + price it starts CONFIRMED. Saves {{adminBookingId}}.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/bookings",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerId\": {{companyCustomerId}},\n  \"loadingAt\": \"{{loadingAt}}\",\n  \"routes\": [\n    {\n      \"pickups\": [\n        {\n          \"address\": \"LOT 898, Jalan Reservoir\",\n          \"city\": \"Taiping\",\n          \"state\": \"Perak\",\n          \"contactName\": \"Catherine\",\n          \"contactPhone\": \"60162112117\"\n        }\n      ],\n      \"dropoffs\": [\n        {\n          \"locationName\": \"Hicom Glenmarie Industrial Park\",\n          \"address\": \"Jalan Pelukis U1/46\",\n          \"city\": \"Shah Alam\",\n          \"state\": \"Selangor\",\n          \"latitude\": 3.0897,\n          \"longitude\": 101.5539\n        }\n      ]\n    }\n  ],\n  \"load\": {\n    \"tonnage\": 8,\n    \"goodsType\": \"BAG\",\n    \"manpower\": 1\n  },\n  \"tripType\": \"TWO_WAY\",\n  \"price\": 900\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "O4 Edit order",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Loading time = 3 days from now, so this never goes out of date",
+                      "pm.collectionVariables.set(\"loadingAt\", new Date(Date.now() + 3 * 86400000).toISOString());"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "PUT",
+                "description": "Schedule, routes, load. Allowed until the driver starts.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/bookings/{{adminBookingId}}",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"loadingAt\": \"{{loadingAt}}\",\n  \"routes\": [\n    {\n      \"pickups\": [\n        {\n          \"address\": \"LOT 898, Jalan Reservoir\",\n          \"city\": \"Taiping\",\n          \"state\": \"Perak\",\n          \"contactName\": \"Catherine\",\n          \"contactPhone\": \"60162112117\"\n        }\n      ],\n      \"dropoffs\": [\n        {\n          \"locationName\": \"Hicom Glenmarie Industrial Park\",\n          \"address\": \"Jalan Pelukis U1/46\",\n          \"city\": \"Shah Alam\",\n          \"state\": \"Selangor\",\n          \"latitude\": 3.0897,\n          \"longitude\": 101.5539\n        }\n      ]\n    }\n  ],\n  \"load\": {\n    \"tonnage\": 10,\n    \"goodsType\": \"LOOSE\",\n    \"manpower\": 2\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "O6 Assign driver (to decline)",
+              "request": {
+                "method": "POST",
+                "description": "The driver declines this one in folder 3.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/bookings/{{adminBookingId}}/assign",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"driverId\": {{userId}},\n  \"truckNo\": \"WXB 5678\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Driver app - My trips",
+          "description": "Driver login only; other accounts get 403. Prices are not included.",
+          "item": [
+            {
+              "name": "Driver Login (trips)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const j = pm.response.json();",
+                      "try { const v = j.data.token; if (v !== undefined && v !== null) pm.collectionVariables.set(\"driverToken\", v); } catch (e) {}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "description": "Saves {{driverToken}}.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/auth/login",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{driverEmail}}\",\n  \"password\": \"{{testPassword2}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "D1 My trips",
+              "request": {
+                "method": "GET",
+                "description": "Trips assigned to this driver, soonest first.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{driverToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/driver/trips?group=active&page=1&limit=10"
+              }
+            },
+            {
+              "name": "D2 Trip detail",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const j = pm.response.json();",
+                      "try { const v = j.data.routes[0].pickups[0].id; if (v !== undefined && v !== null) pm.collectionVariables.set(\"stopId\", v); } catch (e) {}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "description": "Saves the first pickup id as {{stopId}}.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{driverToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/driver/trips/{{bookingId}}"
+              }
+            },
+            {
+              "name": "D4 Decline trip",
+              "request": {
+                "method": "POST",
+                "description": "Within 3 hours of assignment (setting). Goes back to the planner as CONFIRMED.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{driverToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/driver/trips/{{adminBookingId}}/decline",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Truck breakdown\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "D3 Accept trip",
+              "request": {
+                "method": "POST",
+                "description": "ASSIGNED -> ACCEPTED.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{driverToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/driver/trips/{{bookingId}}/accept"
+              }
+            },
+            {
+              "name": "D5 Start trip",
+              "request": {
+                "method": "POST",
+                "description": "ACCEPTED -> IN_TRANSIT.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{driverToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/driver/trips/{{bookingId}}/start"
+              }
+            },
+            {
+              "name": "D6 Complete a stop",
+              "request": {
+                "method": "POST",
+                "description": "Loaded / unloaded at one stop. The last stop makes the trip DELIVERED.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{driverToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/driver/trips/{{bookingId}}/stops/{{stopId}}/complete"
+              }
+            },
+            {
+              "name": "D7 Deliver (finish trip)",
+              "request": {
+                "method": "POST",
+                "description": "Marks the remaining stops done. IN_TRANSIT -> DELIVERED (Awaiting POD).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{driverToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/driver/trips/{{bookingId}}/deliver"
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Finish",
+          "description": "Close the trip and tidy up.",
+          "item": [
+            {
+              "name": "O9 Complete trip (POD checked)",
+              "request": {
+                "method": "POST",
+                "description": "DELIVERED -> COMPLETED.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/bookings/{{bookingId}}/complete",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"note\": \"POD verified\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "O8 Cancel order (admin)",
+              "request": {
+                "method": "POST",
+                "description": "Until the driver starts. reason is required.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/bookings/{{adminBookingId}}/cancel",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"reason\": \"Driver not available\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "B5 Track booking (completed)",
+              "request": {
+                "method": "GET",
+                "description": "Full timeline after the trip.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{customerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/bookings/me/{{bookingId}}"
+              }
+            },
+            {
+              "name": "L4 Delete a place",
+              "request": {
+                "method": "DELETE",
+                "description": "Bookings that used it keep their address.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{customerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/bookings/me/locations/{{locationId}}"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "F. CLEANUP (deletes test data)",
       "description": "Run last. Uses the admin token.",
       "item": [
         {
