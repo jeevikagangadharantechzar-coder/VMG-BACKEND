@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { bookingController as c, locationController as l } from "../controllers/index.controller.js";
 import { bookingValidator as v } from "../validators/index.validator.js";
-import { authenticate, authorize, requireCustomer, validate } from "../middlewares/index.middleware.js";
+import { authenticate, authorize, requireCustomer, requireStaff, validate } from "../middlewares/index.middleware.js";
 
 const router = Router();
 router.use(authenticate);
@@ -25,7 +25,8 @@ router.get("/me/:id", ...me, authorize("bookings.view"), validate(v.getById), c.
 router.put("/me/:id", ...me, authorize("bookings.update"), validate(v.update), c.myUpdate);
 router.post("/me/:id/cancel", ...me, authorize("bookings.update"), validate(v.cancel), c.myCancel);
 
-/* ---------- Admin web (Trips) ---------- */
+/* ---------- Admin web (Trips): every route below is staff only ---------- */
+router.use(requireStaff);
 router.get("/", authorize("bookings.view"), validate(v.list), c.list);
 router.post("/", authorize("bookings.create"), validate(v.adminCreate), c.adminCreate);
 router.get("/:id", authorize("bookings.view"), validate(v.getById), c.getById);
