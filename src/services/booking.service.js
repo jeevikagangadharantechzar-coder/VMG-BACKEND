@@ -6,12 +6,10 @@ import { ApiError, getPagination, buildMeta, getSort } from "../utils/index.js";
 import {
   BOOKING_STATUS as S, BOOKING_STATUS_LABELS, OPEN_STATUSES, STATUS_GROUPS, CUSTOMER_CANCELLABLE, ADMIN_CANCELLABLE,
   ADMIN_EDITABLE, PROGRESS_STEPS, STATUS_ORDER, CUSTOMER_STATUS, CUSTOMER_TYPES, ROLE_SLUGS,
-  DISPATCH_PERMISSION, NOTIFICATION_TYPES as N,
 } from "../constants/index.js";
 import * as settingService from "./setting.service.js";
 import * as locationService from "./location.service.js";
 import * as truckService from "./truck.service.js";
-import { notify } from "./notification.service.js";
 
 /* ====================== Helpers ====================== */
 
@@ -43,14 +41,6 @@ const thisMonthRange = (tz) => {
   const next = m === 12 ? `${y + 1}-01-01` : `${y}-${pad(m + 1)}-01`;
   return { gte: localDayStart(`${y}-${pad(m)}-01`, tz), lt: localDayStart(next, tz) };
 };
-
-/* Notifications (bell + push). Driver messages never include the price. */
-const ref = (b) => ({ bookingId: b.id, bookingCode: b.bookingCode });
-const tellCustomer = (b, type, title, body) => notify({ to: { customerId: b.customerId }, type, title, body, data: ref(b) });
-const tellDriver = (driverId, b, type, title, body) =>
-  driverId ? notify({ to: { userIds: [driverId] }, type, title, body, data: ref(b) }) : null;
-const tellDispatch = (b, type, title, body, user) =>
-  notify({ to: { permission: DISPATCH_PERMISSION }, type, title, body, data: ref(b), link: `/orders/${b.id}`, excludeUserId: user?.id });
 
 const actorOf = (user) => (user ? { actorId: user.id, actorName: user.name, actorRole: user.role?.slug ?? null } : {});
 
@@ -445,9 +435,7 @@ const create = async (customerId, body, user) => {
   if (reason) throw ApiError.forbidden(reason);
   const routes = await prepareBody(customerId, body, { checkLeadTime: true });
   const id = await createBooking({ customer, body, routes, user, source: "CUSTOMER_APP" });
-  const trip = format(await load({ id }));
-  await tellDispatch(trip, N.NEW_TRIP, "New booking received", `${trip.bookingCode} from ${customerName(customer)}`, user);
-  return trip;
+  return format(await load({ id }));
 };
 
 /** Customer can change the booking only while the planner has not reviewed it. */
@@ -474,8 +462,6 @@ const myCancel = async (customerId, id, reason, user) => {
     transition(b.id, CUSTOMER_CANCELLABLE, { status: S.CANCELLED, cancelledAt: new Date(), cancelledBy: user.id, cancelReason: reason ?? "Cancelled by customer" },
       { status: S.CANCELLED, note: reason ?? "Cancelled by customer", ...actorOf(user) }, tx)
   );
-  await tellDispatch(b, N.CUSTOMER_CANCELLED, "Booking cancelled by customer", `${b.bookingCode}: ${reason ?? "No reason given"}`, user);
-  await tellDriver(b.driverId, b, N.TRIP_CANCELLED, "Trip cancelled", `${b.bookingCode} has been cancelled`);
   return format(await load({ id: b.id }));
 };
 
@@ -543,7 +529,6 @@ const adminUpdate = async (id, body, user) => {
     await replaceRoutes(tx, b.id, routes);
     await tx.bookingEvent.create({ data: { bookingId: b.id, status: b.status, note: "Booking edited by VMG", ...actorOf(user) } });
   });
-  await tellDriver(b.driverId, b, N.TRIP_UPDATED, "Trip details changed", `${b.bookingCode} was updated. Check the stops and loading time`);
   return format(await load({ id: b.id }));
 };
 
@@ -559,8 +544,6 @@ const confirm = async (id, { tripType, price, plannerNote }, user) => {
       { status: first ? S.CONFIRMED : b.status, tripType, price, plannerNote: plannerNote ?? b.plannerNote, confirmedAt: first ? new Date() : b.confirmedAt, confirmedBy: user.id },
       { status: first ? S.CONFIRMED : b.status, note: `${first ? "Confirmed" : "Price updated"}: ${titleCase(tripType)}, ${b.currency} ${price.toFixed(2)}`, ...actorOf(user) }, tx)
   );
-  await tellCustomer(b, first ? N.BOOKING_CONFIRMED : N.PRICE_UPDATED, first ? "Booking confirmed" : "Price updated",
-    `${b.bookingCode}: ${titleCase(tripType)}, ${b.currency} ${price.toFixed(2)}`);
   return format(await load({ id: b.id }));
 };
 
@@ -586,10 +569,6 @@ const assign = async (id, { driverId, truckId, truckNo }, user) => {
       { status: S.ASSIGNED, driverId, truckId: truck.id, truckNo: truck.truckNo, assignedAt: new Date(), acceptedAt: null },
       { status: S.ASSIGNED, note: `${b.driverId ? "Reassigned" : "Assigned"} to ${driver.name} · ${truck.truckNo}`, ...actorOf(user) }, tx)
   );
-  await tellDriver(driverId, b, N.TRIP_ASSIGNED, "New trip assigned", `${b.bookingCode} · truck ${truck.truckNo}. Please accept it`);
-  if (b.driverId && b.driverId !== driverId) {
-    await tellDriver(b.driverId, b, N.TRIP_UNASSIGNED, "Trip reassigned", `${b.bookingCode} was given to another driver`);
-  }
   return format(await load({ id: b.id }));
 };
 
@@ -600,7 +579,6 @@ const reject = async (id, reason, user) => {
     transition(b.id, [S.PENDING_REVIEW, S.CONFIRMED], { status: S.REJECTED, rejectedAt: new Date(), rejectionReason: reason },
       { status: S.REJECTED, note: reason, ...actorOf(user) }, tx)
   );
-  await tellCustomer(b, N.BOOKING_REJECTED, "Booking rejected", `${b.bookingCode}: ${reason}`);
   return format(await load({ id: b.id }));
 };
 
@@ -611,8 +589,6 @@ const adminCancel = async (id, reason, user) => {
     transition(b.id, ADMIN_CANCELLABLE, { status: S.CANCELLED, cancelledAt: new Date(), cancelledBy: user.id, cancelReason: reason },
       { status: S.CANCELLED, note: reason, ...actorOf(user) }, tx)
   );
-  await tellCustomer(b, N.BOOKING_CANCELLED, "Booking cancelled", `${b.bookingCode}: ${reason}`);
-  await tellDriver(b.driverId, b, N.TRIP_CANCELLED, "Trip cancelled", `${b.bookingCode} has been cancelled`);
   return format(await load({ id: b.id }));
 };
 
@@ -623,7 +599,6 @@ const complete = async (id, note, user) => {
   await prisma.$transaction((tx) =>
     transition(b.id, [S.DELIVERED], { status: S.COMPLETED, completedAt: new Date() }, { status: S.COMPLETED, note: note ?? "POD verified", ...actorOf(user) }, tx)
   );
-  await tellCustomer(b, N.TRIP_COMPLETED, "Trip completed", `${b.bookingCode} is complete`);
   return format(await load({ id: b.id }));
 };
 
@@ -645,7 +620,6 @@ const accept = async (driverId, id, user) => {
   await prisma.$transaction((tx) =>
     transition(b.id, [S.ASSIGNED], { status: S.ACCEPTED, acceptedAt: new Date() }, { status: S.ACCEPTED, note: `Accepted by ${user.name}`, ...actorOf(user) }, tx, { driverId })
   );
-  await tellCustomer(b, N.DRIVER_ACCEPTED, "Driver confirmed", `${user.name} will handle ${b.bookingCode} (${b.truckNo})`);
   return format(await driverLoad(driverId, b.id), { forDriver: true });
 };
 
@@ -661,7 +635,6 @@ const decline = async (driverId, id, reason, user) => {
     transition(b.id, [S.ASSIGNED, S.ACCEPTED], { status: S.CONFIRMED, driverId: null, truckId: null, truckNo: null, assignedAt: null, acceptedAt: null },
       { status: S.CONFIRMED, note: `Declined by ${user.name}: ${reason}`, ...actorOf(user) }, tx, { driverId })
   );
-  await tellDispatch(b, N.DRIVER_DECLINED, "Driver declined a trip", `${user.name} declined ${b.bookingCode}: ${reason}`, user);
   return { id: b.id, bookingCode: b.bookingCode, status: S.CONFIRMED, message: "Trip returned to the planner" };
 };
 
@@ -671,7 +644,6 @@ const start = async (driverId, id, user) => {
   await prisma.$transaction((tx) =>
     transition(b.id, [S.ACCEPTED], { status: S.IN_TRANSIT, startedAt: new Date() }, { status: S.IN_TRANSIT, note: "Trip started", ...actorOf(user) }, tx, { driverId })
   );
-  await tellCustomer(b, N.TRIP_STARTED, "Trip started", `${b.bookingCode} is on the way`);
   return format(await driverLoad(driverId, b.id), { forDriver: true });
 };
 
@@ -694,7 +666,6 @@ const completeStop = async (driverId, id, stopId, user) => {
       await transition(b.id, [S.IN_TRANSIT], { status: S.DELIVERED, deliveredAt: now }, { status: S.DELIVERED, note: "All stops completed", ...actorOf(user) }, tx, { driverId });
     }
   });
-  if (allDone) await tellCustomer(b, N.TRIP_DELIVERED, "Delivered", `${b.bookingCode} has been delivered`);
   return format(await driverLoad(driverId, b.id), { forDriver: true });
 };
 
@@ -707,7 +678,6 @@ const deliver = async (driverId, id, user) => {
     await tx.bookingStop.updateMany({ where: { route: { bookingId: b.id }, completedAt: null }, data: { completedAt: now } });
     await transition(b.id, [S.IN_TRANSIT], { status: S.DELIVERED, deliveredAt: now }, { status: S.DELIVERED, note: "Delivered", ...actorOf(user) }, tx, { driverId });
   });
-  await tellCustomer(b, N.TRIP_DELIVERED, "Delivered", `${b.bookingCode} has been delivered`);
   return format(await driverLoad(driverId, b.id), { forDriver: true });
 };
 

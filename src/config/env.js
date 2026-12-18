@@ -49,12 +49,6 @@ const config = {
     pass: process.env.SMTP_PASS,
     from: process.env.MAIL_FROM || process.env.SMTP_USER,
   },
-  // Push notifications. All three empty = push off (notifications are still saved for the bell).
-  firebase: {
-    projectId: process.env.FIREBASE_PROJECT_ID,
-    clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-    privateKey: process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n"), // .env keeps it on one line with \n
-  },
 };
 
 // ---- Validation: fail fast on startup instead of breaking at runtime ----
@@ -73,6 +67,6 @@ if (errors.length) {
   throw new Error(`Invalid environment configuration:\n  - ${errors.join("\n  - ")}\nSee .env.example`);
 }
 
-export const { nodeEnv, port, corsOrigin, frontendUrl, jwt, bcryptRounds, mail, firebase } = config;
+export const { nodeEnv, port, corsOrigin, frontendUrl, jwt, bcryptRounds, mail } = config;
 export { isProd, db };
 export default config;
