@@ -15,3 +15,6 @@ dist/
 .windsurf/
 .claude/
 skills-lock.json
+
+# Firebase Admin key (secret)
+firebase-service-account.json

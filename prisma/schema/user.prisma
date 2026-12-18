@@ -26,6 +26,7 @@ model User {
   passwordResets PasswordReset[]
   settingUpdates Setting[]       @relation("SettingUpdatedBy")
   driverBookings Booking[]       @relation("BookingDriver")
+  deviceTokens   DeviceToken[]
 
   @@index([roleId])
   @@index([customerId])

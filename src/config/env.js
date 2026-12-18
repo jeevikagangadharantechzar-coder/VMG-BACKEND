@@ -49,6 +49,8 @@ const config = {
     pass: process.env.SMTP_PASS,
     from: process.env.MAIL_FROM || process.env.SMTP_USER,
   },
+  // Firebase Admin key (Firebase console > Project settings > Service accounts). Missing file = no push.
+  firebaseServiceAccountPath: process.env.FIREBASE_SERVICE_ACCOUNT_PATH || "firebase-service-account.json",
 };
 
 // ---- Validation: fail fast on startup instead of breaking at runtime ----
@@ -67,6 +69,6 @@ if (errors.length) {
   throw new Error(`Invalid environment configuration:\n  - ${errors.join("\n  - ")}\nSee .env.example`);
 }
 
-export const { nodeEnv, port, corsOrigin, frontendUrl, jwt, bcryptRounds, mail } = config;
+export const { nodeEnv, port, corsOrigin, frontendUrl, jwt, bcryptRounds, mail, firebaseServiceAccountPath } = config;
 export { isProd, db };
 export default config;
