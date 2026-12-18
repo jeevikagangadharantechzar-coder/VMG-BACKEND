@@ -10,3 +10,4 @@ export * as bookingController from "./booking.controller.js";
 export * as locationController from "./location.controller.js";
 export * as truckController from "./truck.controller.js";
 export * as driverController from "./driver.controller.js";
+export * as notificationController from "./notification.controller.js";

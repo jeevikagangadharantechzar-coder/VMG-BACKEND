@@ -158,6 +158,14 @@
     {
       "key": "truckId",
       "value": ""
+    },
+    {
+      "key": "notificationId",
+      "value": ""
+    },
+    {
+      "key": "deviceToken",
+      "value": "postman-test-device-token-0000000000000000000000000000000000"
     }
   ],
   "item": [
@@ -2854,7 +2862,224 @@
       ]
     },
     {
-      "name": "F. CLEANUP (deletes test data)",
+      "name": "F. NOTIFICATIONS (bell + push devices)",
+      "description": "Every logged-in user (staff, customer, driver) has a bell: these APIs only ever return the caller's own notifications.\n\nNotifications are created by the actions in section E (new booking -> planners/admins, confirm -> customer, assign -> driver, driver declines -> planners/admins, ...).\n\nPush: after login the app / web panel gets a Firebase token and calls POST /devices; on logout DELETE /devices/:token. Without FIREBASE_* in the backend .env, notifications are still saved and listed here, only the push is skipped.\n\nEach push carries data { type, bookingId, bookingCode, link? } so the app can open the right screen.",
+      "item": [
+        {
+          "name": "1. Customer app",
+          "item": [
+            {
+              "name": "N1 My notifications (customer)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const j = pm.response.json();",
+                      "try { const v = j.data[0].id; if (v !== undefined && v !== null) pm.collectionVariables.set(\"notificationId\", v); } catch (e) {}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "description": "Newest first. meta.unread = unread count for the badge. Add &unread=true for unread only. Saves the first id as {{notificationId}}.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{customerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/notifications?page=1&limit=10"
+              }
+            },
+            {
+              "name": "N2 Unread count (badge)",
+              "request": {
+                "method": "GET",
+                "description": "{ unread } for the bell badge. Cheap enough to poll.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{customerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/notifications/unread-count"
+              }
+            },
+            {
+              "name": "N3 Mark one as read",
+              "request": {
+                "method": "PATCH",
+                "description": "Call when the user taps a notification. 404 if it is not theirs.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{customerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/notifications/{{notificationId}}/read"
+              }
+            },
+            {
+              "name": "N4 Mark all as read",
+              "request": {
+                "method": "PATCH",
+                "description": "Returns { updated }.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{customerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/notifications/read-all"
+              }
+            },
+            {
+              "name": "N5 Delete a notification",
+              "request": {
+                "method": "DELETE",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{customerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/notifications/{{notificationId}}"
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Admin web / Driver app",
+          "item": [
+            {
+              "name": "N6 Admin bell - unread only",
+              "request": {
+                "method": "GET",
+                "description": "Planners / admins / super admins get NEW_TRIP, DRIVER_DECLINED and CUSTOMER_CANCELLED. item.link is the web page to open (e.g. /orders/12).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/notifications?unread=true&page=1&limit=10"
+              }
+            },
+            {
+              "name": "N7 Driver bell",
+              "request": {
+                "method": "GET",
+                "description": "Drivers get TRIP_ASSIGNED, TRIP_UNASSIGNED, TRIP_UPDATED and TRIP_CANCELLED (never the price).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{driverToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/notifications?page=1&limit=10"
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Push devices",
+          "item": [
+            {
+              "name": "N8 Register this device (after login)",
+              "request": {
+                "method": "POST",
+                "description": "token = the Firebase (FCM) token from the app or browser. platform: android | ios | web. Call after every login and whenever Firebase gives a new token. Same token again just updates it; if another user logs in on that phone, the token moves to them.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{customerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/devices",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"{{deviceToken}}\",\n  \"platform\": \"android\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "N9 Remove this device (before logout)",
+              "request": {
+                "method": "DELETE",
+                "description": "Call before logout so this phone/browser stops getting pushes for that user. URL-encode the token (encodeURIComponent).",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{customerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/devices/{{deviceToken}}"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "G. CLEANUP (deletes test data)",
       "description": "Run last. Uses the admin token.",
       "item": [
         {
