@@ -1,10 +1,12 @@
 import { User } from "../models/index.model.js";
-import { ApiError, verifyToken } from "../utils/index.js";
+import { ApiError, verifyToken, signToken, shouldRenew } from "../utils/index.js";
 import { ROLE_SLUGS } from "../constants/index.js";
 
 /**
  * Verifies the Bearer token and loads the user with role + permissions from the DB
  * on every request, so role/permission changes take effect immediately (no re-login).
+ * Sliding session: an active user gets a fresh token in the X-New-Token response header; the client
+ * must save it and use it from then on. Only someone away for JWT_EXPIRES_IN (7 days) is logged out.
  */
 const authenticate = async (req, res, next) => {
   const header = req.headers.authorization || "";
@@ -41,6 +43,9 @@ const authenticate = async (req, res, next) => {
     isSuperAdmin: user.role.slug === ROLE_SLUGS.SUPER_ADMIN,
     permissions: user.role.permissions.map((rp) => rp.permission.key),
   };
+
+  res.set("Cache-Control", "no-store"); // private data, and a cached response must not replay an old token
+  if (shouldRenew(payload)) res.set("X-New-Token", signToken({ sub: user.id, role: user.role.slug }));
   next();
 };
 

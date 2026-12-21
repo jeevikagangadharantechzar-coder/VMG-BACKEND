@@ -10,7 +10,7 @@ const app = express();
 
 app.set("trust proxy", 1);
 app.use(helmet());
-app.use(cors({ origin: corsOrigin }));
+app.use(cors({ origin: corsOrigin, exposedHeaders: ["X-New-Token"] })); // browsers hide other headers from JS
 app.use(express.json({ limit: "5mb" })); // allows a 2 MB image sent as base64
 app.use(express.urlencoded({ extended: true }));
 app.use(morgan(isProd ? "combined" : "dev"));

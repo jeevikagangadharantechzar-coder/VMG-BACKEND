@@ -38,7 +38,7 @@ const config = {
   db,
   jwt: {
     secret: process.env.JWT_SECRET,
-    expiresIn: process.env.JWT_EXPIRES_IN || "1d",
+    expiresIn: process.env.JWT_EXPIRES_IN || "7d",
   },
   bcryptRounds: Number(process.env.BCRYPT_ROUNDS) || 10,
   mail: {
