@@ -1,8 +1,16 @@
 import { z, idParam, listQuery, email, password, phone } from "./common.validator.js";
+import { DRIVER_AVAILABILITY } from "../constants/index.js";
 
 const status = z.enum(["ACTIVE", "INACTIVE", "BLOCKED"]);
 
-const list = { query: listQuery.extend({ roleId: z.coerce.number().int().positive().optional(), status: status.optional() }) };
+const list = {
+  query: listQuery.extend({
+    roleId: z.coerce.number().int().positive().optional(),
+    role: z.string().trim().toLowerCase().max(50).optional(), // role slug, e.g. driver (instead of roleId)
+    status: status.optional(),
+    availability: z.enum(DRIVER_AVAILABILITY).optional(), // only used for the driver role
+  }),
+};
 const getById = { params: idParam };
 
 const create = {

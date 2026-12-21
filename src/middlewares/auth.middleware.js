@@ -78,6 +78,10 @@ const requireCustomer = (req, res, next) => {
   next();
 };
 
+/** VMG staff, i.e. not a mobile app login (customer or driver). */
+const isStaff = ({ role, customerId }) =>
+  !customerId && role.slug !== ROLE_SLUGS.CUSTOMER && role.slug !== ROLE_SLUGS.DRIVER;
+
 /**
  * Blocks mobile app logins (customer, driver) from admin web endpoints. Needed on top of authorize():
  * the customer role has bookings.view/create/update for its own /bookings/me endpoints, and the same
@@ -85,11 +89,8 @@ const requireCustomer = (req, res, next) => {
  */
 const requireStaff = (req, res, next) => {
   if (!req.user) throw ApiError.unauthorized();
-  const { role, customerId } = req.user;
-  if (customerId || role.slug === ROLE_SLUGS.CUSTOMER || role.slug === ROLE_SLUGS.DRIVER) {
-    throw ApiError.forbidden("Only VMG staff accounts can use this endpoint");
-  }
+  if (!isStaff(req.user)) throw ApiError.forbidden("Only VMG staff accounts can use this endpoint");
   next();
 };
 
-export { authenticate, authorize, authorizeAny, allowRoles, hasPermission, requireCustomer, requireStaff };
+export { authenticate, authorize, authorizeAny, allowRoles, hasPermission, isStaff, requireCustomer, requireStaff };

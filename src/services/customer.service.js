@@ -354,6 +354,15 @@ const setProfilePicture = async (customerId, pictureUrl) => {
 
 /* ====================== Admin (web) ====================== */
 
+/** Customers per status, plus ALL. */
+const countByStatus = async (where = notDeleted) => {
+  const grouped = await Customer.groupBy({ by: ["status"], where, _count: { _all: true } });
+  const counts = Object.fromEntries(Object.values(CUSTOMER_STATUS).map((st) => [st, 0]));
+  grouped.forEach((g) => { counts[g.status] = g._count._all; });
+  counts.ALL = Object.values(counts).reduce((a, n) => a + n, 0);
+  return counts;
+};
+
 const list = async (query = {}) => {
   const { page, limit, skip } = getPagination(query);
   const s = query.search;
@@ -376,7 +385,8 @@ const list = async (query = {}) => {
       ],
     }),
   };
-  const [items, total] = await prisma.$transaction([
+  const { status, ...countWhere } = where; // tab badges: every filter except status
+  const [items, total, counts] = await Promise.all([
     Customer.findMany({
       where,
       include: { users: include.users },
@@ -385,8 +395,9 @@ const list = async (query = {}) => {
       orderBy: getSort(query, ["customerCode", "businessName", "fullName", "submittedAt", "approvedAt", "createdAt"]),
     }),
     Customer.count({ where }),
+    countByStatus(countWhere),
   ]);
-  return { items: items.map(formatListItem), meta: buildMeta(total, page, limit) };
+  return { items: items.map(formatListItem), meta: { ...buildMeta(total, page, limit), counts } };
 };
 
 const getById = async (id) => format(await findOrFail(id));
@@ -576,6 +587,7 @@ const summaryFor = (c) =>
   };
 
 export {
+  countByStatus,
   registrationOptions, checkEmail, register,
   getMine, updateMine, resubmit, setProfilePicture,
   list, getById, create, update, approve, reject, updateStatus, remove,

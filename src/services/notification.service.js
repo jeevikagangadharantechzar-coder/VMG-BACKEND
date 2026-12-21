@@ -1,11 +1,12 @@
 // Notifications: saved for the bell (GET /api/notifications) and pushed with Firebase Cloud Messaging.
 // Apps and the admin panel register their FCM token after login (POST /api/devices) and remove it on logout.
 //   Customer app: status changes of their bookings made by VMG or the driver.
-//   Driver app:   trips assigned / reassigned / cancelled.
+//   Driver app:   trips assigned / reassigned / cancelled, reminders to answer.
 //   Admin panel:  trip events staff must act on or follow (users with the trips.assign permission).
 import messaging from "../config/firebase.js";
 import { Booking, User, DeviceToken, Notification } from "../models/index.model.js";
 import { ApiError, getPagination, buildMeta } from "../utils/index.js";
+import * as streamService from "./stream.service.js";
 import { BOOKING_STATUS as S, CUSTOMER_TYPES, ROLE_SLUGS } from "../constants/index.js";
 
 // Must match the Android channel the apps create.
@@ -70,7 +71,7 @@ const sendToUsers = async (userIds, { title, body, data = {} }) => {
 };
 
 /**
- * Saves a notification for each user (the bell) and pushes it to their devices.
+ * Saves a notification for each user (the bell), shows it in their open tabs and pushes it to their devices.
  * `data` goes to both; `link` is the admin panel page to open. Never throws.
  */
 const notify = async (userIds, { type, title, body, data = {}, link }) => {
@@ -79,6 +80,7 @@ const notify = async (userIds, { type, title, body, data = {}, link }) => {
   const payload = { ...data, ...(link && { link }) };
   try {
     await Notification.createMany({ data: ids.map((userId) => ({ userId, type, title, body, data: payload })) });
+    streamService.send(ids, { type, title, body, data: payload });
   } catch (err) {
     console.warn(`[notify] Saving "${type}" failed: ${err.message}`);
   }
@@ -138,10 +140,11 @@ const DRIVER_MESSAGES = {
   ASSIGNED: (b) => ({ title: "New trip request", body: `${b.bookingCode} is assigned to you. Please accept or reject.` }),
   REASSIGNED: (b) => ({ title: "Trip reassigned", body: `${b.bookingCode} was reassigned to another driver.` }),
   CANCELLED: (b) => ({ title: "Trip cancelled", body: `${b.bookingCode} was cancelled by VMG${b.cancelReason ? `: ${b.cancelReason}` : "."}` }),
+  REMINDER: (b) => ({ title: "Trip waiting for your answer", body: `${b.bookingCode} is still waiting. Please accept or reject.` }),
 };
 
 /**
- * Tells a driver about a trip event (ASSIGNED | REASSIGNED | CANCELLED). Call AFTER the change is committed.
+ * Tells a driver about a trip event (ASSIGNED | REASSIGNED | CANCELLED | REMINDER). Call AFTER the change is committed.
  * Fire and forget: `notifyDriverTrip(driverId, "ASSIGNED", bookingId)` without await.
  */
 const notifyDriverTrip = async (driverId, event, bookingId) => {
@@ -222,10 +225,13 @@ const format = (n) => ({
 
 const unreadCountOf = (userId) => Notification.count({ where: { userId, readAt: null } });
 
-/** The user's own notifications, newest first. meta.unread = badge count. */
+/**
+ * The user's own notifications, newest first. meta.unread = badge count.
+ * Read ones are left out (apps and web), so a notification goes away once read; ?unread=false returns the full history.
+ */
 const list = async (userId, q = {}) => {
   const { page, limit, skip } = getPagination(q);
-  const where = { userId, ...(q.unread && { readAt: null }) };
+  const where = { userId, ...(q.unread !== false && { readAt: null }) };
   const [rows, total, unread] = await Promise.all([
     Notification.findMany({ where, orderBy: { createdAt: "desc" }, skip, take: limit }),
     Notification.count({ where }),
@@ -240,11 +246,14 @@ const markRead = async (userId, id) => {
   const n = await Notification.findFirst({ where: { id: Number(id), userId } });
   if (!n) throw ApiError.notFound("Notification not found");
   if (n.readAt) return format(n);
-  return format(await Notification.update({ where: { id: n.id }, data: { readAt: new Date() } }));
+  const updated = await Notification.update({ where: { id: n.id }, data: { readAt: new Date() } });
+  streamService.refresh(userId); // other open tabs
+  return format(updated);
 };
 
 const markAllRead = async (userId) => {
   const r = await Notification.updateMany({ where: { userId, readAt: null }, data: { readAt: new Date() } });
+  if (r.count) streamService.refresh(userId);
   return { updated: r.count };
 };
 

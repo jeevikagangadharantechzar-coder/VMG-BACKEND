@@ -5,7 +5,7 @@ import { prisma, Booking, Customer, User, Truck } from "../models/index.model.js
 import { ApiError, getPagination, buildMeta, getSort } from "../utils/index.js";
 import {
   BOOKING_STATUS as S, BOOKING_STATUS_LABELS, OPEN_STATUSES, STATUS_GROUPS, CUSTOMER_CANCELLABLE, ADMIN_CANCELLABLE,
-  ADMIN_EDITABLE, PROGRESS_STEPS, STATUS_ORDER, CUSTOMER_STATUS, CUSTOMER_TYPES, ROLE_SLUGS,
+  ADMIN_EDITABLE, DECLINE_NOTE_PREFIX, PROGRESS_STEPS, STATUS_ORDER, CUSTOMER_STATUS, CUSTOMER_TYPES, ROLE_SLUGS,
 } from "../constants/index.js";
 import * as settingService from "./setting.service.js";
 import * as locationService from "./location.service.js";
@@ -42,6 +42,9 @@ const thisMonthRange = (tz) => {
   const next = m === 12 ? `${y + 1}-01-01` : `${y}-${pad(m + 1)}-01`;
   return { gte: localDayStart(`${y}-${pad(m)}-01`, tz), lt: localDayStart(next, tz) };
 };
+
+/** This calendar month in the app time zone, as a Prisma date filter. */
+const currentMonth = async () => thisMonthRange(await timezone());
 
 const actorOf = (user) => (user ? { actorId: user.id, actorName: user.name, actorRole: user.role?.slug ?? null } : {});
 
@@ -381,7 +384,7 @@ const options = async (customerId) => {
 /** Customer home: greeting, 3 stat tiles, active trip card. */
 const home = async (customerId, user) => {
   const c = await activeCustomer(customerId);
-  const month = thisMonthRange(await timezone());
+  const month = await currentMonth();
   const mine = { customerId };
   const [tripsThisMonth, awaitingPod, openCount, active] = await Promise.all([
     Booking.count({ where: { ...mine, loadingAt: month, status: { notIn: [S.CANCELLED, S.REJECTED] } } }),
@@ -472,7 +475,8 @@ const myCancel = async (customerId, id, reason, user) => {
 
 /* ====================== Admin web (Trips) ====================== */
 
-const list = async (q) => {
+/** Filters shared by the Trips page and the dispatch queue. */
+const adminWhere = async (q) => {
   const base = {};
   if (q.customerId) base.customerId = q.customerId;
   if (q.driverId) base.driverId = q.driverId;
@@ -491,15 +495,23 @@ const list = async (q) => {
       { customer: { customerCode: { contains: q.search } } }
     );
   }
-  // Tab badges: count per status with every filter except status.
-  const { status, ...countWhere } = where;
-  const [result, grouped] = await Promise.all([
-    paged(where, q),
-    Booking.groupBy({ by: ["status"], where: countWhere, _count: { _all: true } }),
-  ]);
+  return where;
+};
+
+/** Bookings per status, plus ALL. */
+const countByStatus = async (where = {}) => {
+  const grouped = await Booking.groupBy({ by: ["status"], where, _count: { _all: true } });
   const counts = Object.fromEntries(Object.values(S).map((st) => [st, 0]));
   grouped.forEach((g) => { counts[g.status] = g._count._all; });
   counts.ALL = Object.values(counts).reduce((a, n) => a + n, 0);
+  return counts;
+};
+
+const list = async (q) => {
+  const where = await adminWhere(q);
+  // Tab badges: count per status with every filter except status.
+  const { status, ...countWhere } = where;
+  const [result, counts] = await Promise.all([paged(where, q), countByStatus(countWhere)]);
   return { items: result.items, meta: { ...result.meta, counts } };
 };
 
@@ -553,10 +565,15 @@ const confirm = async (id, { tripType, price, plannerNote }, user) => {
   return format(await load({ id: b.id }));
 };
 
-/** Assign (or reassign) driver & truck. Driver must then accept. */
-const assign = async (id, { driverId, truckId, truckNo }, user) => {
-  const b = await load({ id: Number(id) }, false);
-  assertStatus(b, [S.CONFIRMED, S.ASSIGNED, S.ACCEPTED], "assign a driver");
+/** Gives one or more trips to the same driver & truck, all or nothing. Each trip must then be accepted. */
+const assignTrips = async (ids, { driverId, truckId, truckNo, tripType }, user) => {
+  const trips = [];
+  for (const id of ids) {
+    const b = await load({ id: Number(id) }, false);
+    assertStatus(b, [S.CONFIRMED, S.ASSIGNED, S.ACCEPTED], ids.length > 1 ? `assign a driver to ${b.bookingCode}` : "assign a driver");
+    trips.push(b);
+  }
+  if (tripType) await assertInList("trip.trip_types", ["ONE_WAY", "TWO_WAY", "CONSOLE"], tripType, "Trip type");
 
   const driver = await User.findFirst({ where: { id: driverId, deletedAt: null }, include: { role: true } });
   if (!driver || driver.role.slug !== ROLE_SLUGS.DRIVER) throw ApiError.badRequest("Driver not found");
@@ -564,22 +581,35 @@ const assign = async (id, { driverId, truckId, truckNo }, user) => {
 
   // Flow rule: drivers with POD still pending get no new trips (settings pod.block_assignment_when_pending).
   if (await settingService.get("pod.block_assignment_when_pending", true)) {
-    const pending = await Booking.count({ where: { driverId, status: S.DELIVERED, id: { not: b.id } } });
+    const pending = await Booking.count({ where: { driverId, status: S.DELIVERED } });
     if (pending) throw ApiError.badRequest(`${driver.name} has ${plural(pending, "trip")} awaiting POD. Assign another driver`);
   }
 
-  const truck = await truckService.findAssignable({ truckId, truckNo }, b.tonnage);
+  // The truck must carry the loads of all these trips together (rounded: 0.1 + 0.2 is not 0.3 in JS).
+  const tonnage = Math.round(trips.reduce((sum, b) => sum + Number(b.tonnage), 0) * 100) / 100;
+  const truck = await truckService.findAssignable({ truckId, truckNo }, tonnage);
 
-  await prisma.$transaction((tx) =>
-    transition(b.id, [b.status],
-      { status: S.ASSIGNED, driverId, truckId: truck.id, truckNo: truck.truckNo, assignedAt: new Date(), acceptedAt: null },
-      { status: S.ASSIGNED, note: `${b.driverId ? "Reassigned" : "Assigned"} to ${driver.name} · ${truck.truckNo}`, ...actorOf(user) }, tx)
-  );
-  notifyBookingStatus(b.id);
-  notifyDriverTrip(driverId, "ASSIGNED", b.id);
-  if (b.driverId && b.driverId !== driverId) notifyDriverTrip(b.driverId, "REASSIGNED", b.id);
-  return format(await load({ id: b.id }));
+  const assignedAt = new Date();
+  await prisma.$transaction(async (tx) => {
+    for (const b of trips) {
+      await transition(b.id, [b.status],
+        { status: S.ASSIGNED, driverId, truckId: truck.id, truckNo: truck.truckNo, assignedAt, acceptedAt: null, ...(tripType && { tripType }) },
+        { status: S.ASSIGNED, note: `${b.driverId ? "Reassigned" : "Assigned"} to ${driver.name} · ${truck.truckNo}`, ...actorOf(user) }, tx);
+    }
+  });
+  for (const b of trips) {
+    notifyBookingStatus(b.id);
+    notifyDriverTrip(driverId, "ASSIGNED", b.id);
+    if (b.driverId && b.driverId !== driverId) notifyDriverTrip(b.driverId, "REASSIGNED", b.id);
+  }
+  return Promise.all(trips.map(async (b) => format(await load({ id: b.id }))));
 };
+
+/** Assign (or reassign) driver & truck. Driver must then accept. */
+const assign = async (id, body, user) => (await assignTrips([id], body, user))[0];
+
+/** Console: several trips on one truck with one driver. */
+const assignConsole = ({ bookingIds, ...body }, user) => assignTrips(bookingIds, { ...body, tripType: "CONSOLE" }, user);
 
 const reject = async (id, reason, user) => {
   const b = await load({ id: Number(id) }, false);
@@ -648,7 +678,7 @@ const decline = async (driverId, id, reason, user) => {
   }
   await prisma.$transaction((tx) =>
     transition(b.id, [S.ASSIGNED, S.ACCEPTED], { status: S.CONFIRMED, driverId: null, truckId: null, truckNo: null, assignedAt: null, acceptedAt: null },
-      { status: S.CONFIRMED, note: `Declined by ${user.name}: ${reason}`, ...actorOf(user) }, tx, { driverId })
+      { status: S.CONFIRMED, note: `${DECLINE_NOTE_PREFIX}${user.name}: ${reason}`, ...actorOf(user) }, tx, { driverId })
   );
   notifyStaff("DRIVER_DECLINED", b.id, { by: user, reason });
   return { id: b.id, bookingCode: b.bookingCode, status: S.CONFIRMED, message: "Trip returned to the planner" };
@@ -705,6 +735,7 @@ const deliver = async (driverId, id, user) => {
 
 export {
   options, home, myList, myGet, create, myUpdate, myCancel,
-  list, getById, adminCreate, adminUpdate, confirm, assign, reject, adminCancel, complete,
+  adminWhere, paged, countByStatus, currentMonth,
+  list, getById, adminCreate, adminUpdate, confirm, assign, assignConsole, reject, adminCancel, complete,
   driverList, driverGet, accept, decline, start, completeStop, deliver,
 };

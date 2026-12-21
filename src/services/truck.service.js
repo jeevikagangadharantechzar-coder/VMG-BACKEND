@@ -55,6 +55,25 @@ const uniqueTruck = async (fn) => {
   }
 };
 
+/** Whole fleet, whatever the filters: the cards above the Trucks list. */
+const summary = async () => {
+  const onTrip = { bookings: { some: { status: { in: OPEN } } } };
+  const [grouped, inUse, sizes] = await Promise.all([
+    Truck.groupBy({ by: ["status"], where: notDeleted, _count: { _all: true } }),
+    Truck.count({ where: { ...notDeleted, status: TRUCK_STATUS.ACTIVE, ...onTrip } }),
+    Truck.findMany({ where: notDeleted, distinct: ["capacityTonnes"], select: { capacityTonnes: true }, orderBy: { capacityTonnes: "asc" } }),
+  ]);
+  const of = (status) => grouped.find((g) => g.status === status)?._count._all ?? 0;
+  return {
+    fleet: grouped.reduce((n, g) => n + g._count._all, 0),
+    inUse,
+    available: of(TRUCK_STATUS.ACTIVE) - inUse,
+    maintenance: of(TRUCK_STATUS.MAINTENANCE),
+    inactive: of(TRUCK_STATUS.INACTIVE),
+    capacities: sizes.map((s) => Number(s.capacityTonnes)),
+  };
+};
+
 const list = async (q) => {
   const { page, limit, skip } = getPagination(q);
   const where = { ...notDeleted };
@@ -65,17 +84,18 @@ const list = async (q) => {
     where.OR = [{ truckNo: { contains: q.search } }, { notes: { contains: q.search } }, ...(key ? [{ truckKey: { contains: key } }] : [])];
   }
   const listWhere = q.status ? { ...where, status: q.status } : where;
-  const [rows, total, grouped, now] = await Promise.all([
+  const [rows, total, grouped, now, fleet] = await Promise.all([
     Truck.findMany({ where: listWhere, include, orderBy: getSort(q, ["truckNo", "type", "capacityTonnes", "status", "createdAt"]), skip, take: limit }),
     Truck.count({ where: listWhere }),
     Truck.groupBy({ by: ["status"], where, _count: { _all: true } }),
     today(),
+    summary(),
   ]);
   // Tab badges: every filter except status.
   const counts = Object.fromEntries(Object.values(TRUCK_STATUS).map((s) => [s, 0]));
   grouped.forEach((g) => { counts[g.status] = g._count._all; });
   counts.ALL = Object.values(counts).reduce((a, n) => a + n, 0);
-  return { items: rows.map((t) => format(t, now)), meta: { ...buildMeta(total, page, limit), counts } };
+  return { items: rows.map((t) => format(t, now)), meta: { ...buildMeta(total, page, limit), counts, summary: fleet } };
 };
 
 const getById = async (id) => format(await findOrFail(id), await today());
@@ -141,4 +161,4 @@ const assertCapacity = (truck, tonnage) => {
   }
 };
 
-export { list, getById, create, update, updateStatus, remove, findAssignable, assertCapacity };
+export { list, summary, getById, create, update, updateStatus, remove, findAssignable, assertCapacity };

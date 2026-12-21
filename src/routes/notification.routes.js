@@ -9,6 +9,8 @@ const router = Router();
 router.use(authenticate);
 router.get("/", validate(v.list), c.list);
 router.get("/unread-count", c.unreadCount);
+router.get("/summary", c.summary);
+router.get("/stream", c.stream);
 router.patch("/read-all", c.markAllRead);
 router.patch("/:id/read", validate(v.byId), c.markRead);
 

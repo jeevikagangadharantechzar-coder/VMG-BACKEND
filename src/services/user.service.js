@@ -2,6 +2,7 @@ import { prisma, User, Role } from "../models/index.model.js";
 import { ApiError, hashPassword, getPagination, buildMeta, getSort } from "../utils/index.js";
 import { ROLE_SLUGS } from "../constants/index.js";
 import * as settingService from "./setting.service.js";
+import * as driverService from "./driver.service.js";
 
 // Never return the password hash.
 const userSelect = {
@@ -49,10 +50,17 @@ const assertNotLastSuperAdmin = async (target) => {
 };
 
 const list = async (query = {}) => {
+  // Drivers page: the driver role also gets trip details, tab counts and ?availability=
+  const slug = query.roleId
+    ? (await Role.findUnique({ where: { id: query.roleId }, select: { slug: true } }))?.slug
+    : query.role;
+  if (slug === ROLE_SLUGS.DRIVER) {
+    return driverService.list(query, { select: userSelect, searchIn: ["name", "email", "phone"], defaultSort: { createdAt: "desc" } });
+  }
   const { page, limit, skip } = getPagination(query);
   const where = {
     ...notDeleted,
-    ...(query.roleId && { roleId: query.roleId }),
+    ...(query.roleId ? { roleId: query.roleId } : query.role && { role: { slug: query.role } }),
     ...(query.status && { status: query.status }),
     ...(query.search && {
       OR: [{ name: { contains: query.search } }, { email: { contains: query.search } }, { phone: { contains: query.search } }],
@@ -65,7 +73,10 @@ const list = async (query = {}) => {
   return { items, meta: buildMeta(total, page, limit) };
 };
 
-const getById = (id) => findOrFail(id);
+const getById = async (id) => {
+  const user = await findOrFail(id);
+  return user.role.slug === ROLE_SLUGS.DRIVER ? (await driverService.withTrips([user]))[0] : user;
+};
 
 const create = async (data, actor) => {
   await assertRoleAssignable(data.roleId, actor);
