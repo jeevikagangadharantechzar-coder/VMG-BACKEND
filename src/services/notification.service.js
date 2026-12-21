@@ -100,4 +100,30 @@ const notifyBookingStatus = async (bookingId) => {
   }
 };
 
-export { registerToken, removeToken, sendToUsers, notifyBookingStatus };
+/* ====================== Trip events → driver ====================== */
+
+// Driver-facing text per event (driver app).
+const DRIVER_MESSAGES = {
+  ASSIGNED: (b) => ({ title: "New trip request", body: `${b.bookingCode} is assigned to you. Please accept or reject.` }),
+  REASSIGNED: (b) => ({ title: "Trip reassigned", body: `${b.bookingCode} was reassigned to another driver.` }),
+  CANCELLED: (b) => ({ title: "Trip cancelled", body: `${b.bookingCode} was cancelled by VMG${b.cancelReason ? `: ${b.cancelReason}` : "."}` }),
+};
+
+/**
+ * Tells a driver about a trip event (ASSIGNED | REASSIGNED | CANCELLED). Call AFTER the change is committed.
+ * Fire and forget: `notifyDriverTrip(driverId, "ASSIGNED", bookingId)` without await.
+ */
+const notifyDriverTrip = async (driverId, event, bookingId) => {
+  try {
+    const b = await Booking.findUnique({ where: { id: bookingId }, select: { id: true, bookingCode: true, cancelReason: true } });
+    if (!b || !driverId) return;
+    await sendToUsers([driverId], {
+      ...DRIVER_MESSAGES[event](b),
+      data: { type: `TRIP_${event}`, bookingId: b.id },
+    });
+  } catch (err) {
+    console.warn(`[push] Driver ${driverId} notification failed: ${err.message}`);
+  }
+};
+
+export { registerToken, removeToken, sendToUsers, notifyBookingStatus, notifyDriverTrip };

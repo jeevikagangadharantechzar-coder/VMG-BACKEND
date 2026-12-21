@@ -10,7 +10,7 @@ import {
 import * as settingService from "./setting.service.js";
 import * as locationService from "./location.service.js";
 import * as truckService from "./truck.service.js";
-import { notifyBookingStatus } from "./notification.service.js";
+import { notifyBookingStatus, notifyDriverTrip } from "./notification.service.js";
 
 /* ====================== Helpers ====================== */
 
@@ -572,6 +572,8 @@ const assign = async (id, { driverId, truckId, truckNo }, user) => {
       { status: S.ASSIGNED, note: `${b.driverId ? "Reassigned" : "Assigned"} to ${driver.name} · ${truck.truckNo}`, ...actorOf(user) }, tx)
   );
   notifyBookingStatus(b.id);
+  notifyDriverTrip(driverId, "ASSIGNED", b.id);
+  if (b.driverId && b.driverId !== driverId) notifyDriverTrip(b.driverId, "REASSIGNED", b.id);
   return format(await load({ id: b.id }));
 };
 
@@ -594,6 +596,7 @@ const adminCancel = async (id, reason, user) => {
       { status: S.CANCELLED, note: reason, ...actorOf(user) }, tx)
   );
   notifyBookingStatus(b.id);
+  if (b.driverId) notifyDriverTrip(b.driverId, "CANCELLED", b.id);
   return format(await load({ id: b.id }));
 };
 
