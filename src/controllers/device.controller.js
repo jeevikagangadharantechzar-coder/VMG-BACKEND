@@ -7,4 +7,7 @@ const register = async (req, res) =>
 const remove = async (req, res) =>
   success(res, await notificationService.removeToken(req.user.id, req.body), "Device removed");
 
-export { register, remove };
+const removeByParam = async (req, res) =>
+  success(res, await notificationService.removeToken(req.user.id, req.params), "Device removed");
+
+export { register, remove, removeByParam };

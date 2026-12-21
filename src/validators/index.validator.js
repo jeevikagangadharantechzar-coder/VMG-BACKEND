@@ -8,3 +8,4 @@ export * as bookingValidator from "./booking.validator.js";
 export * as truckValidator from "./truck.validator.js";
 export * as driverValidator from "./driver.validator.js";
 export * as deviceValidator from "./device.validator.js";
+export * as notificationValidator from "./notification.validator.js";

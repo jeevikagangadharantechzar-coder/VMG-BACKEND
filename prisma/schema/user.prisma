@@ -27,6 +27,7 @@ model User {
   settingUpdates Setting[]       @relation("SettingUpdatedBy")
   driverBookings Booking[]       @relation("BookingDriver")
   deviceTokens   DeviceToken[]
+  notifications  Notification[]
 
   @@index([roleId])
   @@index([customerId])

@@ -10,7 +10,7 @@ import {
 import * as settingService from "./setting.service.js";
 import * as locationService from "./location.service.js";
 import * as truckService from "./truck.service.js";
-import { notifyBookingStatus, notifyDriverTrip } from "./notification.service.js";
+import { notifyBookingStatus, notifyDriverTrip, notifyStaff } from "./notification.service.js";
 
 /* ====================== Helpers ====================== */
 
@@ -436,6 +436,7 @@ const create = async (customerId, body, user) => {
   if (reason) throw ApiError.forbidden(reason);
   const routes = await prepareBody(customerId, body, { checkLeadTime: true });
   const id = await createBooking({ customer, body, routes, user, source: "CUSTOMER_APP" });
+  notifyStaff("NEW_TRIP", id, { by: user }); // admin panel (not awaited)
   return format(await load({ id }));
 };
 
@@ -453,6 +454,7 @@ const myUpdate = async (customerId, id, body, user) => {
     await tx.bookingEvent.create({ data: { bookingId: b.id, status: b.status, note: "Booking edited by customer", ...actorOf(user) } });
     await locationService.rememberStops(tx, customerId, routes.flatMap((r) => [...r.pickups, ...r.dropoffs]));
   });
+  notifyStaff("CUSTOMER_EDITED", b.id, { by: user });
   return format(await load({ id: b.id }));
 };
 
@@ -463,6 +465,8 @@ const myCancel = async (customerId, id, reason, user) => {
     transition(b.id, CUSTOMER_CANCELLABLE, { status: S.CANCELLED, cancelledAt: new Date(), cancelledBy: user.id, cancelReason: reason ?? "Cancelled by customer" },
       { status: S.CANCELLED, note: reason ?? "Cancelled by customer", ...actorOf(user) }, tx)
   );
+  notifyStaff("CUSTOMER_CANCELLED", b.id, { by: user });
+  if (b.driverId) notifyDriverTrip(b.driverId, "CANCELLED", b.id);
   return format(await load({ id: b.id }));
 };
 
@@ -630,6 +634,7 @@ const accept = async (driverId, id, user) => {
     transition(b.id, [S.ASSIGNED], { status: S.ACCEPTED, acceptedAt: new Date() }, { status: S.ACCEPTED, note: `Accepted by ${user.name}`, ...actorOf(user) }, tx, { driverId })
   );
   notifyBookingStatus(b.id);
+  notifyStaff("DRIVER_ACCEPTED", b.id, { by: user });
   return format(await driverLoad(driverId, b.id), { forDriver: true });
 };
 
@@ -645,6 +650,7 @@ const decline = async (driverId, id, reason, user) => {
     transition(b.id, [S.ASSIGNED, S.ACCEPTED], { status: S.CONFIRMED, driverId: null, truckId: null, truckNo: null, assignedAt: null, acceptedAt: null },
       { status: S.CONFIRMED, note: `Declined by ${user.name}: ${reason}`, ...actorOf(user) }, tx, { driverId })
   );
+  notifyStaff("DRIVER_DECLINED", b.id, { by: user, reason });
   return { id: b.id, bookingCode: b.bookingCode, status: S.CONFIRMED, message: "Trip returned to the planner" };
 };
 
@@ -655,6 +661,7 @@ const start = async (driverId, id, user) => {
     transition(b.id, [S.ACCEPTED], { status: S.IN_TRANSIT, startedAt: new Date() }, { status: S.IN_TRANSIT, note: "Trip started", ...actorOf(user) }, tx, { driverId })
   );
   notifyBookingStatus(b.id);
+  notifyStaff("TRIP_STARTED", b.id, { by: user });
   return format(await driverLoad(driverId, b.id), { forDriver: true });
 };
 
@@ -678,6 +685,7 @@ const completeStop = async (driverId, id, stopId, user) => {
     }
   });
   if (allDone) notifyBookingStatus(b.id);
+  if (allDone) notifyStaff("TRIP_DELIVERED", b.id, { by: user });
   return format(await driverLoad(driverId, b.id), { forDriver: true });
 };
 
@@ -691,6 +699,7 @@ const deliver = async (driverId, id, user) => {
     await transition(b.id, [S.IN_TRANSIT], { status: S.DELIVERED, deliveredAt: now }, { status: S.DELIVERED, note: "Delivered", ...actorOf(user) }, tx, { driverId });
   });
   notifyBookingStatus(b.id);
+  notifyStaff("TRIP_DELIVERED", b.id, { by: user });
   return format(await driverLoad(driverId, b.id), { forDriver: true });
 };
 

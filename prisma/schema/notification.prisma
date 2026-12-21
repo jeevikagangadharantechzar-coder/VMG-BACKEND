@@ -1,0 +1,18 @@
+// In-app notifications (the bell in the admin panel; apps can list them too).
+// Every push that is sent is also saved here for the user who received it.
+model Notification {
+  id        Int       @id @default(autoincrement())
+  userId    Int       @map("user_id")
+  type      String    @db.VarChar(50) // NEW_TRIP, BOOKING_STATUS, TRIP_ASSIGNED, ... (notification.service.js)
+  title     String    @db.VarChar(150)
+  body      String    @db.VarChar(500)
+  data      Json? // { bookingId, bookingCode, status?, link? }
+  readAt    DateTime? @map("read_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@index([userId, createdAt])
+  @@map("notifications")
+}

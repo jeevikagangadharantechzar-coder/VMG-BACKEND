@@ -2,8 +2,8 @@
 model DeviceToken {
   id        Int      @id @default(autoincrement())
   userId    Int      @map("user_id")
-  token     String   @unique @db.VarChar(255)
-  platform  String   @default("android") @db.VarChar(20) // android | ios
+  token     String   @unique @db.VarChar(512) // browser (web) tokens are longer than phone ones
+  platform  String   @default("android") @db.VarChar(20) // android | ios | web
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
