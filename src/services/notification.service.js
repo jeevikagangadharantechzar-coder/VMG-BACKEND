@@ -4,7 +4,7 @@
 //   Driver app:   trips assigned / reassigned / cancelled, reminders to answer.
 //   Admin panel:  trip events staff must act on or follow (users with the trips.assign permission).
 import messaging from "../config/firebase.js";
-import { Booking, User, DeviceToken, Notification } from "../models/index.model.js";
+import { Booking, User, Customer, DeviceToken, Notification } from "../models/index.model.js";
 import { ApiError, getPagination, buildMeta } from "../utils/index.js";
 import * as streamService from "./stream.service.js";
 import { BOOKING_STATUS as S, CUSTOMER_TYPES, ROLE_SLUGS } from "../constants/index.js";
@@ -28,7 +28,7 @@ const registerToken = async (userId, { token, platform }) => {
   await DeviceToken.upsert({
     where: { token },
     create: { userId, token, platform },
-    update: { userId, platform },
+    update: { userId, platform, lastSeenAt: new Date() },
   });
   return null;
 };
@@ -102,14 +102,14 @@ const ref = (b) => ({ bookingId: b.id, bookingCode: b.bookingCode });
 
 // Customer-facing text per new status. Statuses not listed send nothing.
 const BOOKING_MESSAGES = {
-  [S.CONFIRMED]: (b) => ({ title: "Trip confirmed", body: `${b.bookingCode}: price and trip type are confirmed. A driver will be assigned soon.` }),
-  [S.ASSIGNED]: (b) => ({ title: "Driver assigned", body: `A driver and truck are assigned to ${b.bookingCode}.` }),
-  [S.ACCEPTED]: (b) => ({ title: "Trip accepted", body: `The driver accepted ${b.bookingCode}.` }),
-  [S.IN_TRANSIT]: (b) => ({ title: "Trip started", body: `${b.bookingCode} is in transit. Your goods are on the way.` }),
-  [S.DELIVERED]: (b) => ({ title: "Delivered", body: `All drop-offs for ${b.bookingCode} are done. Proof of delivery follows.` }),
-  [S.COMPLETED]: (b) => ({ title: "Trip completed", body: `${b.bookingCode} is completed.` }),
-  [S.CANCELLED]: (b) => ({ title: "Trip cancelled", body: `${b.bookingCode} was cancelled by VMG${b.cancelReason ? `: ${b.cancelReason}` : "."}` }),
-  [S.REJECTED]: (b) => ({ title: "Request rejected", body: `${b.bookingCode} was rejected${b.rejectionReason ? `: ${b.rejectionReason}` : "."}` }),
+  [S.CONFIRMED]: (b) => ({ type: "BOOKING_CONFIRMED", title: "Trip confirmed", body: `${b.bookingCode}: price and trip type are confirmed. A driver will be assigned soon.` }),
+  [S.ASSIGNED]: (b) => ({ type: "BOOKING_ASSIGNED", title: "Driver assigned", body: `A driver and truck are assigned to ${b.bookingCode}.` }),
+  [S.ACCEPTED]: (b) => ({ type: "BOOKING_STATUS_CHANGED", title: "Trip accepted", body: `The driver accepted ${b.bookingCode}.` }),
+  [S.IN_TRANSIT]: (b) => ({ type: "BOOKING_STATUS_CHANGED", title: "Trip started", body: `${b.bookingCode} is in transit. Your goods are on the way.` }),
+  [S.DELIVERED]: (b) => ({ type: "BOOKING_STATUS_CHANGED", title: "Delivered", body: `All drop-offs for ${b.bookingCode} are done. Proof of delivery follows.` }),
+  [S.COMPLETED]: (b) => ({ type: "BOOKING_STATUS_CHANGED", title: "Trip completed", body: `${b.bookingCode} is completed.` }),
+  [S.CANCELLED]: (b) => ({ type: "BOOKING_CANCELLED", title: "Trip cancelled", body: `${b.bookingCode} was cancelled by VMG${b.cancelReason ? `: ${b.cancelReason}` : "."}` }),
+  [S.REJECTED]: (b) => ({ type: "BOOKING_REJECTED", title: "Request rejected", body: `${b.bookingCode} was rejected${b.rejectionReason ? `: ${b.rejectionReason}` : "."}` }),
 };
 
 /**
@@ -121,12 +121,13 @@ const notifyBookingStatus = async (bookingId) => {
     const b = await loadBooking(bookingId);
     const message = b && BOOKING_MESSAGES[b.status]?.(b);
     if (!message) return;
+    const { type, ...content } = message;
 
     const users = await User.findMany({ where: { customerId: b.customerId, deletedAt: null, status: "ACTIVE" }, select: { id: true } });
     await notify(users.map((u) => u.id), {
-      type: "BOOKING_STATUS",
-      ...message,
-      data: { ...ref(b), status: b.status },
+      type,
+      ...content,
+      data: { ...ref(b), customerId: b.customerId, status: b.status },
     });
   } catch (err) {
     console.warn(`[notify] Booking ${bookingId} customer notification failed: ${err.message}`);
@@ -137,10 +138,10 @@ const notifyBookingStatus = async (bookingId) => {
 
 // Driver-facing text per event (driver app).
 const DRIVER_MESSAGES = {
-  ASSIGNED: (b) => ({ title: "New trip request", body: `${b.bookingCode} is assigned to you. Please accept or reject.` }),
-  REASSIGNED: (b) => ({ title: "Trip reassigned", body: `${b.bookingCode} was reassigned to another driver.` }),
-  CANCELLED: (b) => ({ title: "Trip cancelled", body: `${b.bookingCode} was cancelled by VMG${b.cancelReason ? `: ${b.cancelReason}` : "."}` }),
-  REMINDER: (b) => ({ title: "Trip waiting for your answer", body: `${b.bookingCode} is still waiting. Please accept or reject.` }),
+  ASSIGNED: (b) => ({ type: "BOOKING_ASSIGNED", title: "New trip request", body: `${b.bookingCode} is assigned to you. Please accept or reject.` }),
+  REASSIGNED: (b) => ({ type: "BOOKING_ASSIGNED", title: "Trip reassigned", body: `${b.bookingCode} was reassigned to another driver.` }),
+  CANCELLED: (b) => ({ type: "BOOKING_CANCELLED", title: "Trip cancelled", body: `${b.bookingCode} was cancelled by VMG${b.cancelReason ? `: ${b.cancelReason}` : "."}` }),
+  REMINDER: (b) => ({ type: "BOOKING_STATUS_CHANGED", title: "Trip waiting for your answer", body: `${b.bookingCode} is still waiting. Please accept or reject.` }),
 };
 
 /**
@@ -151,26 +152,18 @@ const notifyDriverTrip = async (driverId, event, bookingId) => {
   try {
     const b = await loadBooking(bookingId);
     if (!b || !driverId) return;
-    await notify([driverId], { type: `TRIP_${event}`, ...DRIVER_MESSAGES[event](b), data: ref(b) });
+    const message = DRIVER_MESSAGES[event]?.(b);
+    if (!message) return;
+    const { type, ...content } = message;
+    await notify([driverId], { type, ...content, data: ref(b) });
   } catch (err) {
     console.warn(`[notify] Driver ${driverId} notification failed: ${err.message}`);
   }
 };
 
-/* ====================== Trip events → admin panel staff ====================== */
+/* ====================== Customer onboarding → admin / customer ====================== */
 
 const customerName = (c) => (c?.type === CUSTOMER_TYPES.COMPANY ? c.businessName : c?.fullName) || "a customer";
-
-// Staff-facing text per event. `by` = the customer user or driver who did it.
-const STAFF_MESSAGES = {
-  NEW_TRIP: (b) => ({ title: "New booking received", body: `${b.bookingCode} from ${customerName(b.customer)}. Review and confirm the price.` }),
-  CUSTOMER_EDITED: (b) => ({ title: "Booking edited by customer", body: `${customerName(b.customer)} changed ${b.bookingCode}. Check the details.` }),
-  CUSTOMER_CANCELLED: (b) => ({ title: "Booking cancelled by customer", body: `${b.bookingCode}: ${b.cancelReason || "No reason given"}` }),
-  DRIVER_ACCEPTED: (b, { by }) => ({ title: "Driver accepted a trip", body: `${by?.name ?? "The driver"} accepted ${b.bookingCode}.` }),
-  DRIVER_DECLINED: (b, { by, reason }) => ({ title: "Driver declined a trip", body: `${by?.name ?? "The driver"} declined ${b.bookingCode}: ${reason}. Assign another driver.` }),
-  TRIP_STARTED: (b, { by }) => ({ title: "Trip started", body: `${b.bookingCode} is in transit (${by?.name ?? "driver"}).` }),
-  TRIP_DELIVERED: (b) => ({ title: "Trip delivered", body: `${b.bookingCode} is delivered. Proof of delivery is pending.` }),
-};
 
 /** Active staff who dispatch trips: super admin + roles with trips.assign. */
 const staffIds = async (excludeUserId) => {
@@ -189,6 +182,79 @@ const staffIds = async (excludeUserId) => {
   return users.map((u) => u.id);
 };
 
+/** Tells admin panel staff a customer registration/resubmission is waiting for approval. */
+const notifyCustomerPending = async (customerId) => {
+  try {
+    const c = await Customer.findUnique({
+      where: { id: customerId },
+      select: { id: true, type: true, businessName: true, fullName: true },
+    });
+    if (!c) return;
+    await notify(await staffIds(), {
+      type: "CUSTOMER_REGISTRATION_PENDING",
+      title: "New customer registration",
+      body: `${customerName(c)} is waiting for approval.`,
+      data: { customerId: c.id },
+      link: `/customers/approvals/${c.id}`,
+    });
+  } catch (err) {
+    console.warn(`[notify] Customer ${customerId} pending notification failed: ${err.message}`);
+  }
+};
+
+const customerLoginIds = async (customerId) => {
+  const users = await User.findMany({ where: { customerId, deletedAt: null }, select: { id: true } });
+  return users.map((u) => u.id);
+};
+
+/** Tells the customer's login(s) their registration was approved. */
+const notifyCustomerApproved = async (customerId) => {
+  try {
+    const c = await Customer.findUnique({
+      where: { id: customerId },
+      select: { id: true, customerCode: true, type: true, businessName: true, fullName: true },
+    });
+    if (!c) return;
+    await notify(await customerLoginIds(c.id), {
+      type: "CUSTOMER_APPROVED",
+      title: "Account approved",
+      body: `Your VMG customer account is active${c.customerCode ? ` (${c.customerCode})` : ""}. You can now book trips.`,
+      data: { customerId: c.id, ...(c.customerCode && { customerCode: c.customerCode }) },
+    });
+  } catch (err) {
+    console.warn(`[notify] Customer ${customerId} approved notification failed: ${err.message}`);
+  }
+};
+
+/** Tells the customer's login(s) their registration was rejected and why. */
+const notifyCustomerRejected = async (customerId, reason) => {
+  try {
+    const c = await Customer.findUnique({ where: { id: customerId }, select: { id: true } });
+    if (!c) return;
+    await notify(await customerLoginIds(c.id), {
+      type: "CUSTOMER_REJECTED",
+      title: "Registration needs changes",
+      body: reason ? `Your registration was rejected: ${reason}` : "Your registration was rejected. Update your details and resubmit.",
+      data: { customerId: c.id },
+    });
+  } catch (err) {
+    console.warn(`[notify] Customer ${customerId} rejected notification failed: ${err.message}`);
+  }
+};
+
+/* ====================== Trip events → admin panel staff ====================== */
+
+// Staff-facing text per event. `by` = the customer user or driver who did it.
+const STAFF_MESSAGES = {
+  NEW_TRIP: (b) => ({ type: "BOOKING_PENDING_REVIEW", title: "New booking received", body: `${b.bookingCode} from ${customerName(b.customer)}. Review and confirm the price.` }),
+  CUSTOMER_EDITED: (b) => ({ type: "BOOKING_PENDING_REVIEW", title: "Booking edited by customer", body: `${customerName(b.customer)} changed ${b.bookingCode}. Check the details.` }),
+  CUSTOMER_CANCELLED: (b) => ({ type: "BOOKING_CANCELLED", title: "Booking cancelled by customer", body: `${b.bookingCode}: ${b.cancelReason || "No reason given"}` }),
+  DRIVER_ACCEPTED: (b, { by }) => ({ type: "BOOKING_STATUS_CHANGED", title: "Driver accepted a trip", body: `${by?.name ?? "The driver"} accepted ${b.bookingCode}.` }),
+  DRIVER_DECLINED: (b, { by, reason }) => ({ type: "BOOKING_STATUS_CHANGED", title: "Driver declined a trip", body: `${by?.name ?? "The driver"} declined ${b.bookingCode}: ${reason}. Assign another driver.` }),
+  TRIP_STARTED: (b, { by }) => ({ type: "BOOKING_STATUS_CHANGED", title: "Trip started", body: `${b.bookingCode} is in transit (${by?.name ?? "driver"}).` }),
+  TRIP_DELIVERED: (b) => ({ type: "BOOKING_STATUS_CHANGED", title: "Trip delivered", body: `${b.bookingCode} is delivered. Proof of delivery is pending.` }),
+};
+
 /**
  * Tells admin panel staff about a trip event. Call AFTER the change is committed.
  * Fire and forget: `notifyStaff("NEW_TRIP", bookingId, { by: user })` without await.
@@ -198,10 +264,13 @@ const notifyStaff = async (event, bookingId, { by, reason } = {}) => {
   try {
     const b = await loadBooking(bookingId);
     if (!b) return;
+    const message = STAFF_MESSAGES[event]?.(b, { by, reason });
+    if (!message) return;
+    const { type, ...content } = message;
     await notify(await staffIds(by?.id), {
-      type: event,
-      ...STAFF_MESSAGES[event](b, { by, reason }),
-      data: ref(b),
+      type,
+      ...content,
+      data: { ...ref(b), customerId: b.customerId },
       link: `/orders/${b.id}`,
     });
   } catch (err) {
@@ -211,17 +280,21 @@ const notifyStaff = async (event, bookingId, { by, reason } = {}) => {
 
 /* ====================== The bell (GET /api/notifications) ====================== */
 
-const format = (n) => ({
-  id: n.id,
-  type: n.type,
-  title: n.title,
-  body: n.body,
-  data: n.data,
-  link: n.data?.link ?? null,
-  read: Boolean(n.readAt),
-  readAt: n.readAt,
-  createdAt: n.createdAt,
-});
+const format = (n) => {
+  const read = Boolean(n.isRead || n.readAt);
+  return {
+    id: n.id,
+    type: n.type,
+    title: n.title,
+    body: n.body,
+    data: n.data,
+    link: n.data?.link ?? null,
+    read,
+    isRead: read,
+    readAt: n.readAt,
+    createdAt: n.createdAt,
+  };
+};
 
 const unreadCountOf = (userId) => Notification.count({ where: { userId, readAt: null } });
 
@@ -246,13 +319,19 @@ const markRead = async (userId, id) => {
   const n = await Notification.findFirst({ where: { id: Number(id), userId } });
   if (!n) throw ApiError.notFound("Notification not found");
   if (n.readAt) return format(n);
-  const updated = await Notification.update({ where: { id: n.id }, data: { readAt: new Date() } });
+  const updated = await Notification.update({
+    where: { id: n.id },
+    data: { isRead: true, readAt: new Date() },
+  });
   streamService.refresh(userId); // other open tabs
   return format(updated);
 };
 
 const markAllRead = async (userId) => {
-  const r = await Notification.updateMany({ where: { userId, readAt: null }, data: { readAt: new Date() } });
+  const r = await Notification.updateMany({
+    where: { userId, OR: [{ readAt: null }, { isRead: false }] },
+    data: { isRead: true, readAt: new Date() },
+  });
   if (r.count) streamService.refresh(userId);
   return { updated: r.count };
 };
@@ -260,5 +339,6 @@ const markAllRead = async (userId) => {
 export {
   registerToken, removeToken, sendToUsers, notify,
   notifyBookingStatus, notifyDriverTrip, notifyStaff,
+  notifyCustomerPending, notifyCustomerApproved, notifyCustomerRejected,
   list, unreadCount, markRead, markAllRead,
 };

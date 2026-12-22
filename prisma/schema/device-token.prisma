@@ -1,11 +1,20 @@
-// Firebase Cloud Messaging (FCM) tokens: one row per app install, used to send push notifications.
+// Firebase Cloud Messaging (FCM) tokens, one row per app install, used to send push notifications.
+enum DevicePlatform {
+  ANDROID
+  IOS
+  WEB
+}
+
 model DeviceToken {
-  id        Int      @id @default(autoincrement())
-  userId    Int      @map("user_id")
-  token     String   @unique @db.VarChar(512) // browser (web) tokens are longer than phone ones
-  platform  String   @default("android") @db.VarChar(20) // android | ios | web
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  id         Int            @id @default(autoincrement())
+  userId     Int            @map("user_id")
+  token      String         @unique @db.VarChar(512) // FCM registration token for this device/browser
+  platform   DevicePlatform @default(ANDROID)
+  deviceName String?        @map("device_name") @db.VarChar(191)
+  appVersion String?        @map("app_version") @db.VarChar(50)
+  lastSeenAt DateTime       @default(now()) @map("last_seen_at")
+  createdAt  DateTime       @default(now()) @map("created_at")
+  updatedAt  DateTime       @updatedAt @map("updated_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

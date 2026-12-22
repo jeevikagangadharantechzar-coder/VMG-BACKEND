@@ -1,18 +1,34 @@
 // In-app notifications (the bell in the admin panel; apps can list them too).
-// Every push that is sent is also saved here for the user who received it.
+enum NotificationType {
+  CUSTOMER_REGISTRATION_PENDING // customer registered / resubmitted, waiting for admin approval
+  CUSTOMER_APPROVED
+  CUSTOMER_REJECTED
+  BOOKING_PENDING_REVIEW // customer submitted a booking, waiting for planner review
+  BOOKING_CONFIRMED // planner confirmed price + trip type
+  BOOKING_REJECTED
+  BOOKING_ASSIGNED // driver + truck assigned (sent to the driver)
+  BOOKING_CANCELLED
+  BOOKING_STATUS_CHANGED
+  TEST // POST /api/notifications/test-push delivery check
+  CUSTOMER_CREATED // admin keyed in the customer from the web panel (active immediately)
+  BOOKING_CREATED_BY_ADMIN // VMG created the trip from the web panel
+}
+
 model Notification {
-  id        Int       @id @default(autoincrement())
-  userId    Int       @map("user_id")
-  type      String    @db.VarChar(50) // NEW_TRIP, BOOKING_STATUS, TRIP_ASSIGNED, ... (notification.service.js)
-  title     String    @db.VarChar(150)
-  body      String    @db.VarChar(500)
-  data      Json? // { bookingId, bookingCode, status?, link? }
-  readAt    DateTime? @map("read_at")
-  createdAt DateTime  @default(now()) @map("created_at")
+  id        Int              @id @default(autoincrement())
+  userId    Int              @map("user_id") // recipient (staff, customer or driver login)
+  type      NotificationType
+  title     String           @db.VarChar(191)
+  body      String           @db.VarChar(500)
+  // Deep-link payload, all values are strings for FCM: { customerId?, bookingId?, bookingCode?, customerCode?, route, deepLink }
+  data      Json?
+  isRead    Boolean          @default(false) @map("is_read")
+  readAt    DateTime?        @map("read_at")
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([userId, readAt])
-  @@index([userId, createdAt])
+  @@index([userId, isRead, createdAt])
   @@map("notifications")
 }
