@@ -6,6 +6,9 @@ import * as settingService from "./setting.service.js";
 import * as bookingService from "./booking.service.js";
 import { notifyDriverTrip } from "./notification.service.js";
 
+// Driver "reminder" notifications use BOOKING_STATUS_CHANGED (see notification.service.js).
+const REMINDER_TYPE = "BOOKING_STATUS_CHANGED";
+
 const MINUTE = 60000;
 
 // A decline puts the trip back to CONFIRMED, and a new assignment moves it on to ASSIGNED.
@@ -66,7 +69,7 @@ const loadReminders = async (trips) => {
   if (!trips.length) return new Map();
   const rows = await Notification.findMany({
     where: {
-      type: "TRIP_REMINDER",
+      type: REMINDER_TYPE,
       userId: { in: trips.map((b) => b.driver.id) },
       createdAt: { gte: new Date(Math.min(...trips.map((b) => b.dates.assignedAt.getTime()))) },
     },

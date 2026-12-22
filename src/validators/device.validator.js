@@ -6,7 +6,7 @@ const register = {
   body: z.object({
     token,
     // Apps send "android" / "ios", the admin panel sends "WEB".
-    platform: z.string().trim().toLowerCase().pipe(z.enum(["android", "ios", "web"])).default("android"),
+    platform: z.string().trim().toUpperCase().pipe(z.enum(["ANDROID", "IOS", "WEB"])).default("ANDROID"),
   }),
 };
 

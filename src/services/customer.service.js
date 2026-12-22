@@ -5,6 +5,7 @@ import { sendMail, customerRegisteredEmail, customerApprovedEmail, customerRejec
 import { removeUpload } from "../middlewares/upload.middleware.js";
 import { ROLE_SLUGS, CUSTOMER_STATUS, CUSTOMER_TYPES, CONTACT_TYPES } from "../constants/index.js";
 import * as settingService from "./setting.service.js";
+import { notifyCustomerPending, notifyCustomerApproved, notifyCustomerRejected } from "./notification.service.js";
 
 const { PENDING_APPROVAL, ACTIVE, REJECTED, INACTIVE } = CUSTOMER_STATUS;
 const notDeleted = { deletedAt: null };
@@ -311,6 +312,7 @@ const register = async (input, pictureUrl) => {
   });
 
   await notify(customer, customerRegisteredEmail);
+  notifyCustomerPending(customer.id);
   return format(customer);
 };
 
@@ -338,6 +340,7 @@ const resubmit = async (customerId) => {
   const c = await findOrFail(customerId);
   if (c.status !== REJECTED) throw ApiError.badRequest("Only a rejected registration can be resubmitted");
   await Customer.update({ where: { id: c.id }, data: { status: PENDING_APPROVAL, submittedAt: new Date() } });
+  notifyCustomerPending(c.id);
   return getMine(c.id);
 };
 
@@ -531,6 +534,7 @@ const approve = async (id, vmgInput, actor) => {
 
   const approved = await findOrFail(id);
   await notify(approved, customerApprovedEmail, { customerCode: approved.customerCode });
+  notifyCustomerApproved(approved.id);
   return format(approved);
 };
 
@@ -540,6 +544,7 @@ const reject = async (id, reason) => {
   await Customer.update({ where: { id }, data: { status: REJECTED, rejectedAt: new Date(), rejectionReason: reason } });
   const rejected = await findOrFail(id);
   await notify(rejected, customerRejectedEmail, { reason });
+  notifyCustomerRejected(rejected.id, reason);
   return format(rejected);
 };
 
