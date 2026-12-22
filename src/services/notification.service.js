@@ -59,7 +59,7 @@ const sendToUsers = async(userIds, { title, body, data = {} }) => {
             android: { priority: "high", notification: { channelId: ANDROID_CHANNEL_ID } },
         });
 
-        const dead = tokens.filter((t, i) => DEAD_TOKEN_ERRORS.has(res.responses[i].error ? .code));
+        const dead = tokens.filter((t, i) => DEAD_TOKEN_ERRORS.has(res.responses[i].error?.code));
         if (dead.length) await DeviceToken.deleteMany({ where: { token: { in: dead } } });
         if (res.failureCount > dead.length) {
             const other = res.responses.find((r) => r.error && !DEAD_TOKEN_ERRORS.has(r.error.code));
