@@ -17,5 +17,6 @@ export const BookingStop = prisma.bookingStop;
 export const BookingEvent = prisma.bookingEvent;
 export const SavedLocation = prisma.savedLocation;
 export const Truck = prisma.truck;
+export const TripLocation = prisma.tripLocation;
 export const DeviceToken = prisma.deviceToken;
 export const Notification = prisma.notification;

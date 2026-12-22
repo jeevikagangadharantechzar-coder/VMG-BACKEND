@@ -6,3 +6,4 @@ export * from "./booking.constant.js";
 export * from "./truck.constant.js";
 export * from "./driver.constant.js";
 export * from "./dispatch.constant.js";
+export * from "./tracking.constant.js";

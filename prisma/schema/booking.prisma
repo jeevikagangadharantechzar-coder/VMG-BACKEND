@@ -75,6 +75,7 @@ model Booking {
   truck    Truck?         @relation(fields: [truckId], references: [id])
   routes   BookingRoute[]
   events   BookingEvent[]
+  locations TripLocation[]
 
   @@index([customerId, status])
   @@index([driverId, status])

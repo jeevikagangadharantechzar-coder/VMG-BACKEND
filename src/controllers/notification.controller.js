@@ -10,7 +10,7 @@ const unreadCount = async (req, res) => success(res, await s.unreadCount(req.use
 
 const summary = async (req, res) => success(res, await countService.notificationSummary(req.user));
 
-const stream = (req, res) => streamService.open(req.user.id, res);
+const stream = (req, res) => streamService.open(req.user, res);
 
 const markRead = async (req, res) => success(res, await s.markRead(req.user.id, req.params.id), "Marked as read");
 

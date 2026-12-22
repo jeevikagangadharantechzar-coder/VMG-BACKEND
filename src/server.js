@@ -1,6 +1,7 @@
 import { port, nodeEnv } from "./config/env.js";
 import app from "./app.js";
 import prisma from "./config/db.js";
+import { startJobs } from "./jobs/index.job.js";
 import { closeAll } from "./services/stream.service.js";
 
 const server = app.listen(port, async (err) => {
@@ -17,6 +18,7 @@ const server = app.listen(port, async (err) => {
   try {
     await prisma.$queryRaw`SELECT 1`;
     console.log("Database connected and running");
+    startJobs();
   } catch (dbErr) {
     console.error("Database connection failed:", dbErr.message);
   }

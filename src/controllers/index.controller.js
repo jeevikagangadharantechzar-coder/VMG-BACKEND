@@ -13,4 +13,5 @@ export * as driverController from "./driver.controller.js";
 export * as deviceController from "./device.controller.js";
 export * as notificationController from "./notification.controller.js";
 export * as dispatchController from "./dispatch.controller.js";
+export * as trackingController from "./tracking.controller.js";
 export * as countController from "./count.controller.js";

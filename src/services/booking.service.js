@@ -517,6 +517,9 @@ const list = async (q) => {
 
 const getById = async (id) => format(await load({ id: Number(id) }));
 
+/** Trip details without prices, for the live tracking page. */
+const getForMap = async (id) => format(await load({ id: Number(id) }, include), { forDriver: true });
+
 /** "New trip" from the customer detail page. With tripType + price it starts CONFIRMED. */
 const adminCreate = async (body, user) => {
   const customer = await activeCustomer(body.customerId);
@@ -736,6 +739,6 @@ const deliver = async (driverId, id, user) => {
 export {
   options, home, myList, myGet, create, myUpdate, myCancel,
   adminWhere, paged, countByStatus, currentMonth,
-  list, getById, adminCreate, adminUpdate, confirm, assign, assignConsole, reject, adminCancel, complete,
+  list, getById, getForMap, adminCreate, adminUpdate, confirm, assign, assignConsole, reject, adminCancel, complete,
   driverList, driverGet, accept, decline, start, completeStop, deliver,
 };

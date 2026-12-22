@@ -1,6 +1,7 @@
 import { CUSTOMER_SETTINGS } from "./customer.constant.js";
 import { BOOKING_SETTINGS } from "./booking.constant.js";
 import { TRUCK_SETTINGS } from "./truck.constant.js";
+import { TRACKING_SETTINGS } from "./tracking.constant.js";
 
 // Default application settings. Values are stored as strings and cast by `type`.
 const DEFAULT_SETTINGS = [
@@ -40,6 +41,9 @@ const DEFAULT_SETTINGS = [
 
   // Truck type dropdown
   ...TRUCK_SETTINGS,
+
+  // Live tracking: how often, how long
+  ...TRACKING_SETTINGS,
 ];
 
 export { DEFAULT_SETTINGS };

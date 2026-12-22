@@ -38,11 +38,12 @@ const BELL_LIMIT = 20;
  */
 const notificationSummary = async (user) => {
   const can = (key) => isStaff(user) && hasPermission(user, key);
-  const [{ items, meta }, pendingCustomers, pendingBookings, dispatch] = await Promise.all([
+  const [{ items, meta }, pendingCustomers, pendingBookings, dispatch, inTransit] = await Promise.all([
     notificationService.list(user.id, { unread: true, limit: BELL_LIMIT }),
     can("customers.view") ? Customer.count({ where: { deletedAt: null, status: CUSTOMER_STATUS.PENDING_APPROVAL } }) : 0,
     can("bookings.view") ? Booking.count({ where: { status: BOOKING_STATUS.PENDING_REVIEW } }) : 0,
     can("trips.view") ? dispatchService.counts() : null,
+    can("trips.track") ? Booking.count({ where: { status: BOOKING_STATUS.IN_TRANSIT } }) : 0,
   ]);
   return {
     unread: meta.unread,
@@ -50,6 +51,7 @@ const notificationSummary = async (user) => {
     pendingCustomers,
     pendingBookings,
     dispatchWaiting: dispatch?.tabs.awaiting ?? 0, // no driver's yes yet
+    inTransit, // trucks on the live map
     firebaseConfigured: Boolean(messaging),
   };
 };

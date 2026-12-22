@@ -162,6 +162,10 @@
     {
       "key": "notificationId",
       "value": ""
+    },
+    {
+      "key": "nowIso",
+      "value": ""
     }
   ],
   "item": [
@@ -2815,7 +2819,98 @@
                 "header": [],
                 "url": "{{baseUrl}}/driver/trips/{{bookingId}}/start"
               }
+            }
+          ]
+        },
+        {
+          "name": "4. Live tracking (while the trip is running)",
+          "item": [
+            {
+              "name": "LT1 Send location (driver app)",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set(\"nowIso\", new Date().toISOString());"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "description": "Every intervalSeconds after Start trip. Send 1-500 points: points saved without signal go in one call later. speed is metres per second. Stop the GPS when keepTracking is false.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{driverToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"points\": [\n    {\n      \"latitude\": 4.5975,\n      \"longitude\": 101.0901,\n      \"accuracy\": 8,\n      \"speed\": 18.5,\n      \"heading\": 140,\n      \"recordedAt\": \"{{nowIso}}\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{baseUrl}}/driver/trips/{{bookingId}}/location"
+              }
             },
+            {
+              "name": "LT2 Running trips on the map (admin web)",
+              "request": {
+                "method": "GET",
+                "description": "Every running trip with its latest position (null until the phone sends one). New positions also arrive on /notifications/stream as 'event: location'.",
+                "header": [],
+                "url": "{{baseUrl}}/tracking?search=&customerId=&driverId=&page=1&limit=100"
+              }
+            },
+            {
+              "name": "LT3 One trip with its path (admin web)",
+              "request": {
+                "method": "GET",
+                "description": "Stops, latest position and the travelled path. Also works after delivery.",
+                "header": [],
+                "url": "{{baseUrl}}/tracking/{{bookingId}}"
+              }
+            },
+            {
+              "name": "LT4 Where is my truck (customer app)",
+              "request": {
+                "method": "GET",
+                "description": "Position only while the trip is running: isTracking false means there is nothing to show.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{customerToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/bookings/me/{{bookingId}}/tracking"
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. Driver app - Stops & deliver",
+          "item": [
             {
               "name": "D6 Complete a stop",
               "request": {
@@ -2857,7 +2952,7 @@
           ]
         },
         {
-          "name": "4. Finish",
+          "name": "6. Finish",
           "description": "Close the trip and tidy up.",
           "item": [
             {
@@ -2947,7 +3042,7 @@
           ]
         },
         {
-          "name": "5. Notifications (the bell)",
+          "name": "7. Notifications (the bell)",
           "item": [
             {
               "name": "NT1 Admin unread notifications",

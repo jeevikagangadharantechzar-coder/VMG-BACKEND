@@ -1,0 +1,18 @@
+// Live tracking: GPS points sent by the driver app while a trip is running. Deleted after tracking.keep_days.
+model TripLocation {
+  id         Int      @id @default(autoincrement())
+  bookingId  Int      @map("booking_id")
+  latitude   Decimal  @db.Decimal(10, 7)
+  longitude  Decimal  @db.Decimal(10, 7)
+  accuracy   Float? // metres
+  speed      Float? // metres per second, as phones report it
+  heading    Float? // degrees, 0 = north
+  recordedAt DateTime @map("recorded_at") // phone time: points saved without signal arrive later
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@unique([bookingId, recordedAt]) // sending the same point twice is harmless; also finds the latest point
+  @@index([createdAt])
+  @@map("trip_locations")
+}
