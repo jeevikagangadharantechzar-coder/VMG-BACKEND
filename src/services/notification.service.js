@@ -1,13 +1,13 @@
 // Notifications: saved for the bell (GET /api/notifications) and pushed with Firebase Cloud Messaging.
 // Apps and the admin panel register their FCM token after login (POST /api/devices) and remove it on logout.
 //   Customer app: status changes of their bookings made by VMG or the driver.
-//   Driver app:   trips assigned / reassigned / cancelled.
+//   Driver app:   trips assigned / reassigned / cancelled, reminders to answer.
 //   Admin panel:  trip events staff must act on or follow (users with the trips.assign permission).
 import messaging from "../config/firebase.js";
-import { Booking, Customer, User, DeviceToken, Notification } from "../models/index.model.js";
+import { Booking, User, DeviceToken, Notification } from "../models/index.model.js";
 import { ApiError, getPagination, buildMeta } from "../utils/index.js";
-import { BOOKING_STATUS as S, CUSTOMER_STATUS, CUSTOMER_TYPES, ROLE_SLUGS } from "../constants/index.js";
-import { hasPermission } from "../middlewares/auth.middleware.js";
+import * as streamService from "./stream.service.js";
+import { BOOKING_STATUS as S, CUSTOMER_TYPES, ROLE_SLUGS } from "../constants/index.js";
 
 // Must match the Android channel the apps create.
 const ANDROID_CHANNEL_ID = "trip-updates";
@@ -36,35 +36,6 @@ const registerToken = async (userId, { token, platform }) => {
 const removeToken = async (userId, { token }) => {
   await DeviceToken.deleteMany({ where: { userId, token } });
   return null;
-};
-
-/* ====================== Live stream (SSE, admin panel) ====================== */
-
-// Open GET /api/notifications/stream connections: userId -> Set of responses.
-// In memory: fine with one backend process (ecosystem.config.cjs runs instances: 1).
-const streams = new Map();
-
-/** Keeps the response open as a Server-Sent Events stream until the browser disconnects. */
-const openStream = (userId, req, res) => {
-  res.set({ "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no" });
-  res.flushHeaders();
-  res.write(": connected\n\n");
-  if (!streams.has(userId)) streams.set(userId, new Set());
-  streams.get(userId).add(res);
-  // Comment lines keep proxies from closing an idle connection.
-  const ping = setInterval(() => res.write(": ping\n\n"), 25000);
-  req.on("close", () => {
-    clearInterval(ping);
-    streams.get(userId)?.delete(res);
-    if (!streams.get(userId)?.size) streams.delete(userId);
-  });
-};
-
-const emit = (userId, notification) => {
-  const set = streams.get(userId);
-  if (!set) return;
-  const chunk = `event: notification\ndata: ${JSON.stringify(notification)}\n\n`;
-  set.forEach((res) => res.write(chunk));
 };
 
 /* ====================== Sending ====================== */
@@ -100,7 +71,7 @@ const sendToUsers = async (userIds, { title, body, data = {} }) => {
 };
 
 /**
- * Saves a notification for each user (the bell) and pushes it to their devices.
+ * Saves a notification for each user (the bell), shows it in their open tabs and pushes it to their devices.
  * `data` goes to both; `link` is the admin panel page to open. Never throws.
  */
 const notify = async (userIds, { type, title, body, data = {}, link }) => {
@@ -109,7 +80,7 @@ const notify = async (userIds, { type, title, body, data = {}, link }) => {
   const payload = { ...data, ...(link && { link }) };
   try {
     const saved = await Promise.all(ids.map((userId) => Notification.create({ data: { userId, type, title, body, data: payload } })));
-    saved.forEach((n) => emit(n.userId, format(n))); // open admin panels update right away
+    saved.forEach((n) => streamService.send([n.userId], format(n))); // open tabs get the saved row (with id)
   } catch (err) {
     console.warn(`[notify] Saving "${type}" failed: ${err.message}`);
   }
@@ -169,10 +140,11 @@ const DRIVER_MESSAGES = {
   ASSIGNED: (b) => ({ title: "New trip request", body: `${b.bookingCode} is assigned to you. Please accept or reject.` }),
   REASSIGNED: (b) => ({ title: "Trip reassigned", body: `${b.bookingCode} was reassigned to another driver.` }),
   CANCELLED: (b) => ({ title: "Trip cancelled", body: `${b.bookingCode} was cancelled by VMG${b.cancelReason ? `: ${b.cancelReason}` : "."}` }),
+  REMINDER: (b) => ({ title: "Trip waiting for your answer", body: `${b.bookingCode} is still waiting. Please accept or reject.` }),
 };
 
 /**
- * Tells a driver about a trip event (ASSIGNED | REASSIGNED | CANCELLED). Call AFTER the change is committed.
+ * Tells a driver about a trip event (ASSIGNED | REASSIGNED | CANCELLED | REMINDER). Call AFTER the change is committed.
  * Fire and forget: `notifyDriverTrip(driverId, "ASSIGNED", bookingId)` without await.
  */
 const notifyDriverTrip = async (driverId, event, bookingId) => {
@@ -254,10 +226,13 @@ const format = (n) => ({
 
 const unreadCountOf = (userId) => Notification.count({ where: { userId, readAt: null } });
 
-/** The user's own notifications, newest first. meta.unread = badge count. */
+/**
+ * The user's own notifications, newest first. meta.unread = badge count.
+ * Read ones are left out (apps and web), so a notification goes away once read; ?unread=false returns the full history.
+ */
 const list = async (userId, q = {}) => {
   const { page, limit, skip } = getPagination(q);
-  const where = { userId, ...(q.unread && { readAt: null }) };
+  const where = { userId, ...(q.unread !== false && { readAt: null }) };
   const [rows, total, unread] = await Promise.all([
     Notification.findMany({ where, orderBy: { createdAt: "desc" }, skip, take: limit }),
     Notification.count({ where }),
@@ -268,35 +243,23 @@ const list = async (userId, q = {}) => {
 
 const unreadCount = async (userId) => ({ unread: await unreadCountOf(userId) });
 
-/**
- * Bell badge + admin panel counters. pendingCustomers / pendingBookings only for staff
- * who can act on them; firebaseConfigured = desktop push is available.
- */
-const summary = async (user) => {
-  const [unread, pendingCustomers, pendingBookings] = await Promise.all([
-    unreadCountOf(user.id),
-    hasPermission(user, "customers.approve")
-      ? Customer.count({ where: { status: CUSTOMER_STATUS.PENDING_APPROVAL, deletedAt: null } })
-      : undefined,
-    hasPermission(user, DISPATCH_PERMISSION) ? Booking.count({ where: { status: S.PENDING_REVIEW } }) : undefined,
-  ]);
-  return { unread, pendingCustomers, pendingBookings, firebaseConfigured: Boolean(messaging) };
-};
-
 const markRead = async (userId, id) => {
   const n = await Notification.findFirst({ where: { id: Number(id), userId } });
   if (!n) throw ApiError.notFound("Notification not found");
   if (n.readAt) return format(n);
-  return format(await Notification.update({ where: { id: n.id }, data: { readAt: new Date() } }));
+  const updated = await Notification.update({ where: { id: n.id }, data: { readAt: new Date() } });
+  streamService.refresh(userId); // other open tabs
+  return format(updated);
 };
 
 const markAllRead = async (userId) => {
   const r = await Notification.updateMany({ where: { userId, readAt: null }, data: { readAt: new Date() } });
+  if (r.count) streamService.refresh(userId);
   return { updated: r.count };
 };
 
 export {
   registerToken, removeToken, sendToUsers, notify,
   notifyBookingStatus, notifyDriverTrip, notifyStaff,
-  list, unreadCount, summary, markRead, markAllRead, openStream,
+  list, unreadCount, markRead, markAllRead,
 };

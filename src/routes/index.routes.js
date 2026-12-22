@@ -13,6 +13,8 @@ import truckRoutes from "./truck.routes.js";
 import driverAdminRoutes from "./driver-admin.routes.js";
 import deviceRoutes from "./device.routes.js";
 import notificationRoutes from "./notification.routes.js";
+import dispatchRoutes from "./dispatch.routes.js";
+import countRoutes from "./count.routes.js";
 
 const router = Router();
 
@@ -38,5 +40,7 @@ router.use("/trucks", truckRoutes);
 router.use("/drivers", driverAdminRoutes);
 router.use("/devices", deviceRoutes);
 router.use("/notifications", notificationRoutes);
+router.use("/dispatch", dispatchRoutes);
+router.use("/counts", countRoutes);
 
 export default router;

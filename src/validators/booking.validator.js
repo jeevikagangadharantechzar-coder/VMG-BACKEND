@@ -97,6 +97,7 @@ const assign = {
       driverId: z.coerce.number().int().positive(),
       truckId: z.coerce.number().int().positive().optional(),
       truckNo: z.string().trim().min(1).max(20).optional(),
+      tripType: code.optional(), // change the type set at price confirmation
     })
     .refine((b) => b.truckId || b.truckNo, { message: "Choose a truck (truckId)", path: ["truckId"] }),
 };

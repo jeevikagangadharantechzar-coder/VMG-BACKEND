@@ -1,6 +1,7 @@
 import { port, nodeEnv } from "./config/env.js";
 import app from "./app.js";
 import prisma from "./config/db.js";
+import { closeAll } from "./services/stream.service.js";
 
 const server = app.listen(port, async (err) => {
   if (err) {
@@ -26,6 +27,7 @@ const shutdown = async (signal, code = 0) => {
   if (shuttingDown) return;
   shuttingDown = true;
   console.log(`${signal} received, shutting down...`);
+  closeAll();
   server.close(async () => {
     await prisma.$disconnect().catch(() => {});
     process.exit(code);

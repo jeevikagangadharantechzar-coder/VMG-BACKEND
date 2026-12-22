@@ -1,4 +1,4 @@
-import { notificationService as s } from "../services/index.service.js";
+import { notificationService as s, countService, streamService } from "../services/index.service.js";
 import { success } from "../utils/index.js";
 
 const list = async (req, res) => {
@@ -8,10 +8,9 @@ const list = async (req, res) => {
 
 const unreadCount = async (req, res) => success(res, await s.unreadCount(req.user.id));
 
-const summary = async (req, res) => success(res, await s.summary(req.user));
+const summary = async (req, res) => success(res, await countService.notificationSummary(req.user));
 
-// Server-Sent Events: stays open; each new notification is sent as "event: notification".
-const stream = (req, res) => s.openStream(req.user.id, req, res);
+const stream = (req, res) => streamService.open(req.user.id, res);
 
 const markRead = async (req, res) => success(res, await s.markRead(req.user.id, req.params.id), "Marked as read");
 

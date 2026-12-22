@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "VMG Backend API",
-    "description": "A. ADMIN PANEL (Web): users, roles, permissions, settings, customers, trucks.\nB. MOBILE APP (Driver & Customer): login, profile, password, customer registration.\nC. CUSTOMER APPROVAL: admin approves/rejects registrations, then what the customer app sees.\nD. PROFILE PICTURE: upload as base64 JSON (or multipart file).\nE. BOOKING: customer books, planner confirms and assigns, driver runs the trip.\nF. CLEANUP: deletes the test data (test bookings stay in the Trips list; there is no delete-booking API).\n\nSetup: set `password` (SEED_ADMIN_PASSWORD from .env) in Variables, then Run collection top to bottom.",
+    "description": "A. ADMIN PANEL (Web): users, roles, permissions, settings, customers, trucks.\nB. MOBILE APP (Driver & Customer): login, profile, password, customer registration.\nC. CUSTOMER APPROVAL: admin approves/rejects registrations, then what the customer app sees.\nD. PROFILE PICTURE: upload as base64 JSON (or multipart file).\nE. BOOKING: customer books, planner confirms and assigns, driver runs the trip. Also dispatch and notifications.\nF. CLEANUP: deletes the test data (test bookings stay in the Trips list; there is no delete-booking API).\nG. LIVE NOTIFICATIONS: stays open and waits for events. Send it by hand; untick it in Run collection.\n\nSetup: set `password` (SEED_ADMIN_PASSWORD from .env) in Variables, then Run collection top to bottom.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -157,6 +157,10 @@
     },
     {
       "key": "truckId",
+      "value": ""
+    },
+    {
+      "key": "notificationId",
       "value": ""
     }
   ],
@@ -442,6 +446,15 @@
                 "method": "GET",
                 "header": [],
                 "url": "{{baseUrl}}/users?page=1&limit=10&search=&roleId=&status="
+              }
+            },
+            {
+              "name": "List drivers (Drivers page)",
+              "request": {
+                "method": "GET",
+                "description": "role = role slug, instead of roleId. For drivers: availability = available | on_trip | pod_pending, meta.counts = tab badges, meta.summary = cards.",
+                "header": [],
+                "url": "{{baseUrl}}/users?role=driver&availability=&status=&search=&page=1&limit=10"
               }
             },
             {
@@ -930,6 +943,29 @@
                     }
                   }
                 }
+              }
+            }
+          ]
+        },
+        {
+          "name": "8. Counts (sidebar badges, dashboard)",
+          "item": [
+            {
+              "name": "N1 All module counts",
+              "request": {
+                "method": "GET",
+                "description": "Customers, drivers, trucks, trips and dispatch counts in one call. Only the modules the user may view are returned.",
+                "header": [],
+                "url": "{{baseUrl}}/counts"
+              }
+            },
+            {
+              "name": "N2 Notification summary",
+              "request": {
+                "method": "GET",
+                "description": "Bell + sidebar badges in one call (the web layout uses it): { unread, items (latest 20 unread), pendingCustomers, pendingBookings, dispatchWaiting, firebaseConfigured }.",
+                "header": [],
+                "url": "{{baseUrl}}/notifications/summary"
               }
             }
           ]
@@ -2395,7 +2431,7 @@
                 "method": "GET",
                 "description": "Permission: drivers.view (planner has it). Use id as driverId in O6. Disable rows with canAssign = false and show blockedReason.",
                 "header": [],
-                "url": "{{baseUrl}}/drivers?status=ACTIVE&search=&page=1&limit=100"
+                "url": "{{baseUrl}}/drivers?status=ACTIVE&availability=&search=&page=1&limit=100"
               }
             },
             {
@@ -2428,6 +2464,42 @@
                     }
                   }
                 }
+              }
+            },
+            {
+              "name": "DS1 Dispatch queue",
+              "request": {
+                "method": "GET",
+                "description": "tab = awaiting | confirmed | rejected | all. status = unassigned | awaiting | rejected | confirmed (one status, wins over tab). meta.counts = tab badges, meta.statusCounts = each status once. Every trip has a dispatch block: status, responseWindow, rejection, remindedAt.",
+                "header": [],
+                "url": "{{baseUrl}}/dispatch?tab=awaiting&status=&search=&customerId=&driverId=&from=&to=&page=1&limit=10"
+              }
+            },
+            {
+              "name": "DS2 Dispatch counts",
+              "request": {
+                "method": "GET",
+                "description": "tabs = tab badges, byStatus = each queue status once.",
+                "header": [],
+                "url": "{{baseUrl}}/dispatch/counts"
+              }
+            },
+            {
+              "name": "DS3 Dispatch trip",
+              "request": {
+                "method": "GET",
+                "description": "400 when the trip is not in the queue (not priced yet, or already started).",
+                "header": [],
+                "url": "{{baseUrl}}/dispatch/{{bookingId}}"
+              }
+            },
+            {
+              "name": "DS4 Remind driver",
+              "request": {
+                "method": "POST",
+                "description": "Permission: trips.assign. Only while waiting for the driver's answer. Sends the driver a TRIP_REMINDER notification.",
+                "header": [],
+                "url": "{{baseUrl}}/dispatch/{{bookingId}}/remind"
               }
             },
             {
@@ -2525,6 +2597,29 @@
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"loadingAt\": \"{{loadingAt}}\",\n  \"routes\": [\n    {\n      \"pickups\": [\n        {\n          \"address\": \"LOT 898, Jalan Reservoir\",\n          \"city\": \"Taiping\",\n          \"state\": \"Perak\",\n          \"contactName\": \"Catherine\",\n          \"contactPhone\": \"60162112117\"\n        }\n      ],\n      \"dropoffs\": [\n        {\n          \"locationName\": \"Hicom Glenmarie Industrial Park\",\n          \"address\": \"Jalan Pelukis U1/46\",\n          \"city\": \"Shah Alam\",\n          \"state\": \"Selangor\",\n          \"latitude\": 3.0897,\n          \"longitude\": 101.5539\n        }\n      ]\n    }\n  ],\n  \"load\": {\n    \"tonnage\": 10,\n    \"goodsType\": \"LOOSE\",\n    \"manpower\": 2\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "name": "DS5 Console assign (several trips, one truck)",
+              "request": {
+                "method": "POST",
+                "description": "Permission: trips.assign. All trips go to one driver & truck, or none do. The truck must carry the total load. Trip type becomes CONSOLE. Priced trips to add: DS1 with status=unassigned.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/dispatch/console",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"bookingIds\": [{{adminBookingId}}],\n  \"driverId\": {{userId}},\n  \"truckId\": {{truckId}}\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2850,6 +2945,117 @@
               }
             }
           ]
+        },
+        {
+          "name": "5. Notifications (the bell)",
+          "item": [
+            {
+              "name": "NT1 Admin unread notifications",
+              "request": {
+                "method": "GET",
+                "description": "Only unread ones, newest first. meta.unread = badge number.",
+                "header": [],
+                "url": "{{baseUrl}}/notifications?page=1&limit=20"
+              }
+            },
+            {
+              "name": "NT2 Admin unread count",
+              "request": {
+                "method": "GET",
+                "description": "{ unread }",
+                "header": [],
+                "url": "{{baseUrl}}/notifications/unread-count"
+              }
+            },
+            {
+              "name": "NT3 Driver notifications (mobile app)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const j = pm.response.json();",
+                      "try { const v = j.data[0].id; if (v !== undefined && v !== null) pm.collectionVariables.set(\"notificationId\", v); } catch (e) {}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "description": "Same for the customer app with {{customerToken}}. Only unread ones: a notification is gone after NT4. Add ?unread=false for the full history. Saves {{notificationId}}.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{driverToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/notifications?page=1&limit=20"
+              }
+            },
+            {
+              "name": "NT4 Mark one as read",
+              "request": {
+                "method": "PATCH",
+                "description": "The app calls this when the user taps a notification; after that NT3 no longer returns it. Uses the driver token, because the notification must belong to the logged-in user.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{driverToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/notifications/{{notificationId}}/read"
+              }
+            },
+            {
+              "name": "NT7 Driver history (read + unread)",
+              "request": {
+                "method": "GET",
+                "description": "unread=false returns everything, also the read ones.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{driverToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/notifications?unread=false&page=1&limit=20"
+              }
+            },
+            {
+              "name": "NT5 Mark all as read",
+              "request": {
+                "method": "PATCH",
+                "description": "Marks all notifications of the logged-in user as read. Uses the driver token so your own admin notifications stay unread.",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{driverToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [],
+                "url": "{{baseUrl}}/notifications/read-all"
+              }
+            }
+          ]
         }
       ]
     },
@@ -2920,6 +3126,20 @@
             "method": "DELETE",
             "header": [],
             "url": "{{baseUrl}}/permissions/{{permissionId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "G. LIVE NOTIFICATIONS (send by hand, untick in Run collection)",
+      "item": [
+        {
+          "name": "NT6 Live stream",
+          "request": {
+            "method": "GET",
+            "description": "Run Admin Login first: without a valid token this gives 401. The request stays open on purpose and shows an event for each new notification; press Cancel to stop. It closes by itself after 15 minutes, so untick this folder in Run collection.",
+            "header": [],
+            "url": "{{baseUrl}}/notifications/stream"
           }
         }
       ]

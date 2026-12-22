@@ -9,3 +9,6 @@ export * as locationService from "./location.service.js";
 export * as truckService from "./truck.service.js";
 export * as driverService from "./driver.service.js";
 export * as notificationService from "./notification.service.js";
+export * as streamService from "./stream.service.js";
+export * as dispatchService from "./dispatch.service.js";
+export * as countService from "./count.service.js";
