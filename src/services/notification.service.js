@@ -4,9 +4,10 @@
 //   Driver app:   trips assigned / reassigned / cancelled.
 //   Admin panel:  trip events staff must act on or follow (users with the trips.assign permission).
 import messaging from "../config/firebase.js";
-import { Booking, User, DeviceToken, Notification } from "../models/index.model.js";
+import { Booking, Customer, User, DeviceToken, Notification } from "../models/index.model.js";
 import { ApiError, getPagination, buildMeta } from "../utils/index.js";
-import { BOOKING_STATUS as S, CUSTOMER_TYPES, ROLE_SLUGS } from "../constants/index.js";
+import { BOOKING_STATUS as S, CUSTOMER_STATUS, CUSTOMER_TYPES, ROLE_SLUGS } from "../constants/index.js";
+import { hasPermission } from "../middlewares/auth.middleware.js";
 
 // Must match the Android channel the apps create.
 const ANDROID_CHANNEL_ID = "trip-updates";
@@ -35,6 +36,35 @@ const registerToken = async (userId, { token, platform }) => {
 const removeToken = async (userId, { token }) => {
   await DeviceToken.deleteMany({ where: { userId, token } });
   return null;
+};
+
+/* ====================== Live stream (SSE, admin panel) ====================== */
+
+// Open GET /api/notifications/stream connections: userId -> Set of responses.
+// In memory: fine with one backend process (ecosystem.config.cjs runs instances: 1).
+const streams = new Map();
+
+/** Keeps the response open as a Server-Sent Events stream until the browser disconnects. */
+const openStream = (userId, req, res) => {
+  res.set({ "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no" });
+  res.flushHeaders();
+  res.write(": connected\n\n");
+  if (!streams.has(userId)) streams.set(userId, new Set());
+  streams.get(userId).add(res);
+  // Comment lines keep proxies from closing an idle connection.
+  const ping = setInterval(() => res.write(": ping\n\n"), 25000);
+  req.on("close", () => {
+    clearInterval(ping);
+    streams.get(userId)?.delete(res);
+    if (!streams.get(userId)?.size) streams.delete(userId);
+  });
+};
+
+const emit = (userId, notification) => {
+  const set = streams.get(userId);
+  if (!set) return;
+  const chunk = `event: notification\ndata: ${JSON.stringify(notification)}\n\n`;
+  set.forEach((res) => res.write(chunk));
 };
 
 /* ====================== Sending ====================== */
@@ -78,7 +108,8 @@ const notify = async (userIds, { type, title, body, data = {}, link }) => {
   if (!ids.length) return;
   const payload = { ...data, ...(link && { link }) };
   try {
-    await Notification.createMany({ data: ids.map((userId) => ({ userId, type, title, body, data: payload })) });
+    const saved = await Promise.all(ids.map((userId) => Notification.create({ data: { userId, type, title, body, data: payload } })));
+    saved.forEach((n) => emit(n.userId, format(n))); // open admin panels update right away
   } catch (err) {
     console.warn(`[notify] Saving "${type}" failed: ${err.message}`);
   }
@@ -216,6 +247,7 @@ const format = (n) => ({
   data: n.data,
   link: n.data?.link ?? null,
   read: Boolean(n.readAt),
+  isRead: Boolean(n.readAt), // admin panel bell reads isRead
   readAt: n.readAt,
   createdAt: n.createdAt,
 });
@@ -236,6 +268,21 @@ const list = async (userId, q = {}) => {
 
 const unreadCount = async (userId) => ({ unread: await unreadCountOf(userId) });
 
+/**
+ * Bell badge + admin panel counters. pendingCustomers / pendingBookings only for staff
+ * who can act on them; firebaseConfigured = desktop push is available.
+ */
+const summary = async (user) => {
+  const [unread, pendingCustomers, pendingBookings] = await Promise.all([
+    unreadCountOf(user.id),
+    hasPermission(user, "customers.approve")
+      ? Customer.count({ where: { status: CUSTOMER_STATUS.PENDING_APPROVAL, deletedAt: null } })
+      : undefined,
+    hasPermission(user, DISPATCH_PERMISSION) ? Booking.count({ where: { status: S.PENDING_REVIEW } }) : undefined,
+  ]);
+  return { unread, pendingCustomers, pendingBookings, firebaseConfigured: Boolean(messaging) };
+};
+
 const markRead = async (userId, id) => {
   const n = await Notification.findFirst({ where: { id: Number(id), userId } });
   if (!n) throw ApiError.notFound("Notification not found");
@@ -251,5 +298,5 @@ const markAllRead = async (userId) => {
 export {
   registerToken, removeToken, sendToUsers, notify,
   notifyBookingStatus, notifyDriverTrip, notifyStaff,
-  list, unreadCount, markRead, markAllRead,
+  list, unreadCount, summary, markRead, markAllRead, openStream,
 };
