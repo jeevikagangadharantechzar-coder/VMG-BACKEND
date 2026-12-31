@@ -3,14 +3,14 @@
 
 enum BookingStatus {
   PENDING_REVIEW // submitted by the customer, planner has not reviewed yet ("Planner review")
-  CONFIRMED      // planner confirmed price + trip type, waiting for driver & truck
-  ASSIGNED       // driver & truck assigned, waiting for the driver to accept
-  ACCEPTED       // driver accepted ("Trip accepted")
-  IN_TRANSIT     // driver started the trip
-  DELIVERED      // all drop-offs done, waiting for POD ("Awaiting POD")
-  COMPLETED      // POD verified / closed
-  CANCELLED      // cancelled by customer or VMG
-  REJECTED       // planner rejected the request
+  CONFIRMED // planner confirmed price + trip type, waiting for driver & truck
+  ASSIGNED // driver & truck assigned, waiting for the driver to accept
+  ACCEPTED // driver accepted ("Trip accepted")
+  IN_TRANSIT // driver started the trip
+  DELIVERED // all drop-offs done, waiting for POD ("Awaiting POD")
+  COMPLETED // POD verified / closed
+  CANCELLED // cancelled by customer or VMG
+  REJECTED // planner rejected the request
 }
 
 enum BookingSource {
@@ -50,14 +50,18 @@ model Booking {
   confirmedBy Int?      @map("confirmed_by")
 
   // Driver & truck
-  driverId   Int?      @map("driver_id")
-  truckId    Int?      @map("truck_id")
-  truckNo    String?   @map("truck_no") @db.VarChar(20) // copy at assignment time, so history survives a truck edit
-  assignedAt DateTime? @map("assigned_at")
-  acceptedAt DateTime? @map("accepted_at")
-  startedAt  DateTime? @map("started_at")
-  deliveredAt DateTime? @map("delivered_at")
-  completedAt DateTime? @map("completed_at")
+  driverId      Int?      @map("driver_id")
+  truckId       Int?      @map("truck_id")
+  truckNo       String?   @map("truck_no") @db.VarChar(20) // copy at assignment time, so history survives a truck edit
+  assignedAt    DateTime? @map("assigned_at")
+  acceptedAt    DateTime? @map("accepted_at")
+  startedAt     DateTime? @map("started_at")
+  deliveredAt   DateTime? @map("delivered_at")
+  completedAt   DateTime? @map("completed_at")
+  podRemindedAt DateTime? @map("pod_reminded_at") // last "upload your POD" reminder to the driver
+
+  // Billing: the draft / issued invoice this trip is on (null = not invoiced yet)
+  invoiceId Int? @map("invoice_id")
 
   // Closing
   cancelledAt     DateTime? @map("cancelled_at")
@@ -70,14 +74,18 @@ model Booking {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  customer Customer       @relation(fields: [customerId], references: [id])
-  driver   User?          @relation("BookingDriver", fields: [driverId], references: [id])
-  truck    Truck?         @relation(fields: [truckId], references: [id])
-  routes   BookingRoute[]
-  events   BookingEvent[]
-  locations TripLocation[]
+  customer     Customer       @relation(fields: [customerId], references: [id])
+  driver       User?          @relation("BookingDriver", fields: [driverId], references: [id])
+  truck        Truck?         @relation(fields: [truckId], references: [id])
+  routes       BookingRoute[]
+  events       BookingEvent[]
+  locations    TripLocation[]
+  pods         TripPod[]
+  invoice      Invoice?       @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  invoiceItems InvoiceItem[]
 
   @@index([customerId, status])
+  @@index([status, invoiceId])
   @@index([driverId, status])
   @@index([truckId, status])
   @@index([status, loadingAt])
@@ -113,6 +121,7 @@ model BookingStop {
   completedAt  DateTime? @map("completed_at") // loaded / unloaded by the driver
 
   route BookingRoute @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  pod   TripPod? // drop-offs only
 
   @@index([routeId])
   @@map("booking_stops")

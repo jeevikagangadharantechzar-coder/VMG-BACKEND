@@ -2,6 +2,8 @@ import { CUSTOMER_SETTINGS } from "./customer.constant.js";
 import { BOOKING_SETTINGS } from "./booking.constant.js";
 import { TRUCK_SETTINGS } from "./truck.constant.js";
 import { TRACKING_SETTINGS } from "./tracking.constant.js";
+import { POD_SETTINGS } from "./pod.constant.js";
+import { BILLING_SETTINGS } from "./billing.constant.js";
 
 // Default application settings. Values are stored as strings and cast by `type`.
 const DEFAULT_SETTINGS = [
@@ -25,13 +27,11 @@ const DEFAULT_SETTINGS = [
   { key: "trip.trip_types", value: '["ONE_WAY","TWO_WAY","CONSOLE"]', type: "JSON", group: "trip", label: "Trip types", isPublic: true },
   { key: "trip.goods_types", value: '["LOOSE","PALLET","BAG"]', type: "JSON", group: "trip", label: "Goods types", isPublic: true },
 
-  // POD
-  { key: "pod.reminder_interval_hours", value: "24", type: "NUMBER", group: "pod", label: "POD reminder interval (hours)" },
-  { key: "pod.block_assignment_when_pending", value: "true", type: "BOOLEAN", group: "pod", label: "Block new trips while POD pending" },
+  // POD: reminders, blocking, photo limits
+  ...POD_SETTINGS,
 
-  // Billing
-  { key: "billing.invoice_prefix", value: "INV", type: "STRING", group: "billing", label: "Default invoice prefix" },
-  { key: "billing.default_credit_terms_days", value: "30", type: "NUMBER", group: "billing", label: "Default credit terms (days)" },
+  // Billing: invoice number, credit terms, service tax
+  ...BILLING_SETTINGS,
 
   // Customer onboarding dropdowns + Customer ID format
   ...CUSTOMER_SETTINGS,

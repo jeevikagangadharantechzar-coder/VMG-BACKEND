@@ -93,4 +93,4 @@ const customerRejectedEmail = ({ company, name, reason }) =>
     ],
   });
 
-export { sendMail, isMailConfigured, passwordResetEmail, customerRegisteredEmail, customerApprovedEmail, customerRejectedEmail };
+export { sendMail, isMailConfigured, escapeHtml, passwordResetEmail, customerRegisteredEmail, customerApprovedEmail, customerRejectedEmail };

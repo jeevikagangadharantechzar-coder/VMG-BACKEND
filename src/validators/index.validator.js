@@ -9,5 +9,7 @@ export * as truckValidator from "./truck.validator.js";
 export * as driverValidator from "./driver.validator.js";
 export * as dispatchValidator from "./dispatch.validator.js";
 export * as trackingValidator from "./tracking.validator.js";
+export * as podValidator from "./pod.validator.js";
+export * as billingValidator from "./billing.validator.js";
 export * as deviceValidator from "./device.validator.js";
 export * as notificationValidator from "./notification.validator.js";

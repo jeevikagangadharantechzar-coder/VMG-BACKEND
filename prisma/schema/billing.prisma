@@ -1,0 +1,110 @@
+// Billing: invoices raised from completed trips, and the payments received against them.
+//   Billing page (web):            completed trips not invoiced yet -> draft invoice -> issue -> send to the customer.
+//   Invoices & payments page (web): record payments, see what is outstanding / overdue.
+//   Customer app:                  sees its issued invoices.
+
+enum InvoiceStatus {
+  DRAFT // being prepared; no invoice number yet, can be edited or deleted
+  ISSUED // numbered and final; waiting for (the rest of the) payment
+  PAID // fully paid
+  VOID // cancelled after issue; keeps its number, its trips can be invoiced again
+}
+
+enum InvoiceType {
+  SUMMARY // several trips on one invoice
+  INDIVIDUAL // one trip per invoice
+}
+
+enum PaymentMethod {
+  BANK_TRANSFER
+  CHEQUE
+  CASH
+  ONLINE
+  OTHER
+}
+
+model Invoice {
+  id         Int           @id @default(autoincrement())
+  invoiceNo  String?       @unique @map("invoice_no") @db.VarChar(30) // "INV-00001", given when issued
+  customerId Int           @map("customer_id")
+  status     InvoiceStatus @default(DRAFT)
+  type       InvoiceType   @default(SUMMARY)
+  currency   String        @default("MYR") @db.VarChar(10)
+
+  // Customer details at the time of issue (the invoice must not change if the customer is edited later)
+  billTo Json? @map("bill_to")
+
+  periodFrom      DateTime? @map("period_from") // first / last trip date on the invoice
+  periodTo        DateTime? @map("period_to")
+  creditTermsDays Int       @default(0) @map("credit_terms_days")
+  issueDate       DateTime? @map("issue_date") @db.Date
+  dueDate         DateTime? @map("due_date") @db.Date
+
+  subtotal   Decimal @default(0) @db.Decimal(12, 2)
+  taxRate    Decimal @default(0) @map("tax_rate") @db.Decimal(5, 2) // service tax %, 0 when the customer is exempted
+  taxAmount  Decimal @default(0) @map("tax_amount") @db.Decimal(12, 2)
+  total      Decimal @default(0) @db.Decimal(12, 2)
+  amountPaid Decimal @default(0) @map("amount_paid") @db.Decimal(12, 2)
+
+  notes String? @db.VarChar(1000)
+
+  issuedAt   DateTime? @map("issued_at")
+  issuedBy   Int?      @map("issued_by")
+  sentAt     DateTime? @map("sent_at")
+  sentTo     String?   @map("sent_to") @db.VarChar(500)
+  paidAt     DateTime? @map("paid_at")
+  voidedAt   DateTime? @map("voided_at")
+  voidedBy   Int?      @map("voided_by")
+  voidReason String?   @map("void_reason") @db.VarChar(500)
+
+  createdBy Int?     @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  customer Customer         @relation(fields: [customerId], references: [id])
+  items    InvoiceItem[]
+  payments InvoicePayment[]
+  bookings Booking[] // trips billed on this invoice (cleared when it is deleted or voided)
+
+  @@index([customerId, status])
+  @@index([status, dueDate])
+  @@map("invoices")
+}
+
+// One line: a trip, or an extra charge (toll, waiting time...) typed by staff.
+model InvoiceItem {
+  id          Int      @id @default(autoincrement())
+  invoiceId   Int      @map("invoice_id")
+  bookingId   Int?     @map("booking_id") // null = extra charge
+  description String   @db.VarChar(500)
+  amount      Decimal  @db.Decimal(12, 2)
+  sequence    Int      @default(0)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  invoice Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  booking Booking? @relation(fields: [bookingId], references: [id])
+
+  @@index([invoiceId])
+  @@index([bookingId])
+  @@map("invoice_items")
+}
+
+model InvoicePayment {
+  id           Int           @id @default(autoincrement())
+  invoiceId    Int           @map("invoice_id")
+  amount       Decimal       @db.Decimal(12, 2)
+  method       PaymentMethod @default(BANK_TRANSFER)
+  reference    String?       @db.VarChar(100) // bank ref / cheque no
+  paidAt       DateTime      @map("paid_at") @db.Date
+  note         String?       @db.VarChar(500)
+  recordedBy   Int?          @map("recorded_by")
+  recorderName String?       @map("recorder_name") @db.VarChar(191)
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
+  @@index([paidAt])
+  @@map("invoice_payments")
+}

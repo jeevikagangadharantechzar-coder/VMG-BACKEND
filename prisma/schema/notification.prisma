@@ -12,6 +12,11 @@ enum NotificationType {
   TEST // POST /api/notifications/test-push delivery check
   CUSTOMER_CREATED // admin keyed in the customer from the web panel (active immediately)
   BOOKING_CREATED_BY_ADMIN // VMG created the trip from the web panel
+  POD_SUBMITTED // driver uploaded a POD (sent to staff who verify PODs)
+  POD_APPROVED // all PODs of the trip approved (sent to the driver)
+  POD_REJECTED // a POD needs to be uploaded again (sent to the driver)
+  POD_REMINDER // POD still missing after delivery (sent to the driver)
+  INVOICE_ISSUED // a new invoice for the customer (sent to the customer logins)
 }
 
 model Notification {

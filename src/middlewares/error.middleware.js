@@ -20,6 +20,8 @@ const fromPrisma = (err) => {
     }
     case "P2025":
       return { statusCode: 404, message: "Record not found" };
+    case "P2034": // two requests changed the same rows at the same time (write conflict / deadlock)
+      return { statusCode: 409, message: "Someone else changed this at the same moment. Refresh and try again" };
     case "P2003":
       return { statusCode: 409, message: "Operation violates a relation (record is in use or reference is invalid)" };
     default:
@@ -31,6 +33,7 @@ const fromPrisma = (err) => {
 const errorHandler = (err, req, res, next) => {
   // A failed request must not leave its uploaded file behind.
   if (req.file?.url) removeUpload(req.file.url);
+  (req.files || []).forEach((f) => f?.url && removeUpload(f.url));
 
   let statusCode = err.statusCode || err.status || 500;
   let message = err.message || "Internal Server Error";

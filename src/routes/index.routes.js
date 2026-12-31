@@ -16,6 +16,8 @@ import notificationRoutes from "./notification.routes.js";
 import dispatchRoutes from "./dispatch.routes.js";
 import countRoutes from "./count.routes.js";
 import trackingRoutes from "./tracking.routes.js";
+import podRoutes from "./pod.routes.js";
+import billingRoutes from "./billing.routes.js";
 
 const router = Router();
 
@@ -44,5 +46,7 @@ router.use("/notifications", notificationRoutes);
 router.use("/dispatch", dispatchRoutes);
 router.use("/counts", countRoutes);
 router.use("/tracking", trackingRoutes);
+router.use("/pods", podRoutes);
+router.use("/billing", billingRoutes);
 
 export default router;

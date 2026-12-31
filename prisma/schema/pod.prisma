@@ -1,0 +1,45 @@
+// Proof of delivery (POD): the driver uploads photos for each drop-off, staff approve or reject them.
+// When every drop-off of a delivered trip is approved, the trip becomes COMPLETED.
+enum PodStatus {
+  PENDING // uploaded, waiting for staff review
+  APPROVED
+  REJECTED // the driver must upload again
+}
+
+model TripPod {
+  id           Int       @id @default(autoincrement())
+  bookingId    Int       @map("booking_id")
+  stopId       Int       @unique @map("stop_id") // one POD per drop-off
+  status       PodStatus @default(PENDING)
+  receiverName String?   @map("receiver_name") @db.VarChar(100) // who received the goods
+  note         String?   @db.VarChar(500) // driver's note
+  attempts     Int       @default(1) // 2 = uploaded again after a rejection
+  submittedBy  Int?      @map("submitted_by")
+  submittedAt  DateTime  @map("submitted_at")
+  reviewedBy   Int?      @map("reviewed_by")
+  reviewerName String?   @map("reviewer_name") @db.VarChar(191)
+  reviewedAt   DateTime? @map("reviewed_at")
+  rejectReason String?   @map("reject_reason") @db.VarChar(500)
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  booking Booking        @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  stop    BookingStop    @relation(fields: [stopId], references: [id], onDelete: Cascade)
+  photos  TripPodPhoto[]
+
+  @@index([bookingId, status])
+  @@index([status])
+  @@map("trip_pods")
+}
+
+model TripPodPhoto {
+  id        Int      @id @default(autoincrement())
+  podId     Int      @map("pod_id")
+  url       String   @db.VarChar(255) // "/uploads/pods/<file>"
+  createdAt DateTime @default(now()) @map("created_at")
+
+  pod TripPod @relation(fields: [podId], references: [id], onDelete: Cascade)
+
+  @@index([podId])
+  @@map("trip_pod_photos")
+}

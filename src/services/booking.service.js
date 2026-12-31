@@ -738,7 +738,8 @@ const deliver = async (driverId, id, user) => {
 
 export {
   options, home, myList, myGet, create, myUpdate, myCancel,
-  adminWhere, paged, countByStatus, currentMonth,
+  adminWhere, paged, countByStatus, currentMonth, transition, actorOf,
+  timezone, localDayStart, thisMonthRange, highestCodeNumber, withCodeRetry, customerName, endpoints, formatRoute,
   list, getById, getForMap, adminCreate, adminUpdate, confirm, assign, assignConsole, reject, adminCancel, complete,
   driverList, driverGet, accept, decline, start, completeStop, deliver,
 };

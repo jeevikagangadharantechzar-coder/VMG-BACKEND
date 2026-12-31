@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { bookingController as c, locationController as l, trackingController } from "../controllers/index.controller.js";
-import { bookingValidator as v, trackingValidator } from "../validators/index.validator.js";
+import { bookingController as c, locationController as l, trackingController, podController } from "../controllers/index.controller.js";
+import { bookingValidator as v, trackingValidator, podValidator } from "../validators/index.validator.js";
 import { authenticate, authorize, requireCustomer, requireStaff, validate } from "../middlewares/index.middleware.js";
 
 const router = Router();
@@ -23,6 +23,7 @@ router.get("/me", ...me, authorize("bookings.view"), validate(v.myList), c.myLis
 router.post("/me", ...me, authorize("bookings.create"), validate(v.create), c.create);
 router.get("/me/:id", ...me, authorize("bookings.view"), validate(v.getById), c.myGet);
 router.get("/me/:id/tracking", ...me, authorize("trips.track"), validate(trackingValidator.byId), trackingController.myTrip);
+router.get("/me/:id/pods", ...me, authorize("pods.view"), validate(podValidator.byId), podController.myPods);
 router.put("/me/:id", ...me, authorize("bookings.update"), validate(v.update), c.myUpdate);
 router.post("/me/:id/cancel", ...me, authorize("bookings.update"), validate(v.cancel), c.myCancel);
 

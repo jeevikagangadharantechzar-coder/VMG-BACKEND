@@ -147,17 +147,21 @@ const DRIVER_MESSAGES = {
   REASSIGNED: (b) => ({ type: "BOOKING_ASSIGNED", title: "Trip reassigned", body: `${b.bookingCode} was reassigned to another driver.` }),
   CANCELLED: (b) => ({ type: "BOOKING_CANCELLED", title: "Trip cancelled", body: `${b.bookingCode} was cancelled by VMG${b.cancelReason ? `: ${b.cancelReason}` : "."}` }),
   REMINDER: (b) => ({ type: "BOOKING_STATUS_CHANGED", title: "Trip waiting for your answer", body: `${b.bookingCode} is still waiting. Please accept or reject.` }),
+  POD_REJECTED: (b, { reason, stop }) => ({ type: "POD_REJECTED", title: "Upload the POD again", body: `${b.bookingCode}${stop ? ` ${stop}` : ""}: ${reason}` }),
+  POD_APPROVED: (b) => ({ type: "POD_APPROVED", title: "POD approved", body: `All PODs for ${b.bookingCode} are approved. The trip is completed.` }),
+  POD_REMINDER: (b, { count }) => ({ type: "POD_REMINDER", title: "POD still missing", body: `${b.bookingCode}: upload the POD for ${count === 1 ? "1 drop-off" : `${count} drop-offs`}.` }),
 };
 
 /**
- * Tells a driver about a trip event (ASSIGNED | REASSIGNED | CANCELLED | REMINDER). Call AFTER the change is committed.
+ * Tells a driver about a trip event (ASSIGNED | REASSIGNED | CANCELLED | REMINDER | POD_*). Call AFTER the change is committed.
  * Fire and forget: `notifyDriverTrip(driverId, "ASSIGNED", bookingId)` without await.
+ * `extra`: { reason, stop } for POD_REJECTED, { count } for POD_REMINDER.
  */
-const notifyDriverTrip = async (driverId, event, bookingId) => {
+const notifyDriverTrip = async (driverId, event, bookingId, extra = {}) => {
   try {
     const b = await loadBooking(bookingId);
     if (!b || !driverId) return;
-    const message = DRIVER_MESSAGES[event]?.(b);
+    const message = DRIVER_MESSAGES[event]?.(b, extra);
     if (!message) return;
     const { type, ...content } = message;
     await notify([driverId], { type, ...content, data: ref(b) });
@@ -170,8 +174,8 @@ const notifyDriverTrip = async (driverId, event, bookingId) => {
 
 const customerName = (c) => (c?.type === CUSTOMER_TYPES.COMPANY ? c.businessName : c?.fullName) || "a customer";
 
-/** Active staff who dispatch trips: super admin + roles with trips.assign. */
-const staffIds = async (excludeUserId) => {
+/** Active staff with a permission (default: those who dispatch trips): super admin + roles that have it. */
+const staffIds = async (excludeUserId, permission = DISPATCH_PERMISSION) => {
   const users = await User.findMany({
     where: {
       deletedAt: null,
@@ -179,7 +183,7 @@ const staffIds = async (excludeUserId) => {
       ...(excludeUserId && { id: { not: excludeUserId } }),
       role: {
         isActive: true,
-        OR: [{ slug: ROLE_SLUGS.SUPER_ADMIN }, { permissions: { some: { permission: { key: DISPATCH_PERMISSION } } } }],
+        OR: [{ slug: ROLE_SLUGS.SUPER_ADMIN }, { permissions: { some: { permission: { key: permission } } } }],
       },
     },
     select: { id: true },
@@ -210,6 +214,15 @@ const notifyCustomerPending = async (customerId) => {
 const customerLoginIds = async (customerId) => {
   const users = await User.findMany({ where: { customerId, deletedAt: null }, select: { id: true } });
   return users.map((u) => u.id);
+};
+
+/** Any message to all logins of a customer (e.g. a new invoice). Never throws. */
+const notifyCustomer = async (customerId, message) => {
+  try {
+    await notify(await customerLoginIds(customerId), message);
+  } catch (err) {
+    console.warn(`[notify] Customer ${customerId} "${message.type}" failed: ${err.message}`);
+  }
 };
 
 /** Tells the customer's login(s) their registration was approved. */
@@ -258,6 +271,13 @@ const STAFF_MESSAGES = {
   DRIVER_DECLINED: (b, { by, reason }) => ({ type: "BOOKING_STATUS_CHANGED", title: "Driver declined a trip", body: `${by?.name ?? "The driver"} declined ${b.bookingCode}: ${reason}. Assign another driver.` }),
   TRIP_STARTED: (b, { by }) => ({ type: "BOOKING_STATUS_CHANGED", title: "Trip started", body: `${b.bookingCode} is in transit (${by?.name ?? "driver"}).` }),
   TRIP_DELIVERED: (b) => ({ type: "BOOKING_STATUS_CHANGED", title: "Trip delivered", body: `${b.bookingCode} is delivered. Proof of delivery is pending.` }),
+  POD_SUBMITTED: (b, { by, stop }) => ({
+    type: "POD_SUBMITTED",
+    title: "POD to review",
+    body: `${by?.name ?? "The driver"} uploaded the POD for ${b.bookingCode}${stop ? ` ${stop}` : ""}.`,
+    permission: "pods.verify",
+    link: `/pods/${b.id}`,
+  }),
 };
 
 /**
@@ -265,18 +285,18 @@ const STAFF_MESSAGES = {
  * Fire and forget: `notifyStaff("NEW_TRIP", bookingId, { by: user })` without await.
  * `by` (who did it) is not notified; `reason` is used by DRIVER_DECLINED.
  */
-const notifyStaff = async (event, bookingId, { by, reason } = {}) => {
+const notifyStaff = async (event, bookingId, { by, reason, stop } = {}) => {
   try {
     const b = await loadBooking(bookingId);
     if (!b) return;
-    const message = STAFF_MESSAGES[event]?.(b, { by, reason });
+    const message = STAFF_MESSAGES[event]?.(b, { by, reason, stop });
     if (!message) return;
-    const { type, ...content } = message;
-    await notify(await staffIds(by?.id), {
+    const { type, permission, link = `/orders/${b.id}`, ...content } = message;
+    await notify(await staffIds(by?.id, permission), {
       type,
       ...content,
       data: { ...ref(b), customerId: b.customerId },
-      link: `/orders/${b.id}`,
+      link,
     });
   } catch (err) {
     console.warn(`[notify] Staff "${event}" notification failed: ${err.message}`);
@@ -344,6 +364,6 @@ const markAllRead = async (userId) => {
 export {
   registerToken, removeToken, sendToUsers, notify,
   notifyBookingStatus, notifyDriverTrip, notifyStaff,
-  notifyCustomerPending, notifyCustomerApproved, notifyCustomerRejected,
+  notifyCustomerPending, notifyCustomerApproved, notifyCustomerRejected, notifyCustomer,
   list, unreadCount, markRead, markAllRead,
 };

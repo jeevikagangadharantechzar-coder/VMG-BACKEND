@@ -7,9 +7,9 @@ enum CustomerType {
 
 enum CustomerStatus {
   PENDING_APPROVAL // registered from the app, waiting for VMG review
-  ACTIVE           // approved, Customer ID assigned
-  REJECTED         // rejected by VMG with a reason; customer can fix and resubmit
-  INACTIVE         // deactivated by VMG
+  ACTIVE // approved, Customer ID assigned
+  REJECTED // rejected by VMG with a reason; customer can fix and resubmit
+  INACTIVE // deactivated by VMG
 }
 
 enum ContactType {
@@ -98,6 +98,7 @@ model Customer {
   users          User[]
   bookings       Booking[]
   savedLocations SavedLocation[]
+  invoices       Invoice[]
 
   @@index([status])
   @@index([type])
